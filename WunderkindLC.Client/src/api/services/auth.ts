@@ -52,6 +52,24 @@ export async function otpLogin(code: string): Promise<LoginResult> {
   return data
 }
 
+export interface TelegramAccount {
+  key: string
+  kind: 'student' | 'teacher' | 'staff'
+  name: string
+}
+
+/** `user` — kirildi; bir nechta `accounts` — tanlash kerak; ikkalasi bo'sh — bu chatdan parolsiz kirib bo'lmaydi. */
+export interface TelegramLoginResult {
+  accounts: TelegramAccount[]
+  user?: User | null
+}
+
+/** «📱 Panel» ichida parolsiz kirish: Telegram imzolagan initData (+ tanlangan profil). */
+export async function telegramLogin(initData: string, accountKey?: string): Promise<TelegramLoginResult> {
+  const { data } = await api.post<TelegramLoginResult>('/auth/telegram-login', { initData, accountKey })
+  return data
+}
+
 /** Joriy tokenga mos foydalanuvchini olish (sessiyani tekshirish uchun). */
 export async function fetchMe(): Promise<User> {
   const { data } = await api.get<User>('/auth/me')

@@ -29,6 +29,12 @@ public record OtpLoginRequest(
     string Code,
     string? DeviceId = null, string? DeviceName = null,
     string? Platform = null, string? AppVersion = null);
+/// <summary>«📱 Panel» parolsiz kirish: imzolangan <c>initData</c>; bir nechta profil bo'lsa — tanlangan kalit.</summary>
+public record TelegramLoginRequest(string? InitData, string? AccountKey = null);
+public record TelegramAccountDto(string Key, string Kind, string Name);
+/// <summary>Bitta profil — sessiya (<c>User</c>); bir nechta — <c>Accounts</c> (tanlash); ikkalasi bo'sh — kirib bo'lmaydi.</summary>
+public record TelegramLoginResponse(
+    List<TelegramAccountDto> Accounts, string? Token = null, UserDto? User = null, string? RefreshToken = null);
 public record UserDto(
     string Id, string FullName, string Role, string Email, string? AvatarUrl,
     List<string>? Permissions = null, string Phone = "");

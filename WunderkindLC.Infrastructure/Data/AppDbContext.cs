@@ -75,6 +75,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PushMessage> PushMessages => Set<PushMessage>();
     public DbSet<TelegramRegistration> TelegramRegistrations => Set<TelegramRegistration>();
     public DbSet<LoginOtpCode> LoginOtpCodes => Set<LoginOtpCode>();
+    public DbSet<TelegramPhoneLogin> TelegramPhoneLogins => Set<TelegramPhoneLogin>();
     public DbSet<BotUser> BotUsers => Set<BotUser>();
     public DbSet<TelegramGroup> TelegramGroups => Set<TelegramGroup>();
 
@@ -718,6 +719,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         // Kod bo'yicha qidiruv (login) va cooldown/eskilarini bekor qilish (chat/user) tez ishlashi uchun.
         b.Entity<LoginOtpCode>().HasIndex(c => c.CodeHash).IsUnique();
         b.Entity<LoginOtpCode>().HasIndex(c => c.ChatId);
+        b.Entity<TelegramPhoneLogin>().HasKey(p => p.ChatId);
+        b.Entity<TelegramPhoneLogin>().Property(p => p.ChatId).ValueGeneratedNever();
+        b.Entity<TelegramPhoneLogin>().HasIndex(p => p.Phone);
         b.Entity<LoginOtpCode>().HasIndex(c => new { c.UserId, c.Used });
         b.Entity<BotUser>().HasIndex(u => u.ChatId).IsUnique();
         b.Entity<TelegramGroup>().HasIndex(g => g.ChatId).IsUnique();

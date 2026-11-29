@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { MiniAppBranchPicker } from '@/components/auth/MiniAppBranchPicker'
+import { TelegramPhoneLogin } from '@/components/auth/TelegramPhoneLogin'
 import { useAuth } from '@/context/auth-context'
 import { homeFor } from '@/config/navigation'
 import { getPublicBrand, type PublicBrand } from '@/api/services/settings'
@@ -105,6 +106,8 @@ export function LoginPage() {
 
         <MiniAppBranchPicker />
 
+        <TelegramPhoneLogin onLogin={afterLogin} />
+
         <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-sm font-medium">
           {(
             [
@@ -161,7 +164,7 @@ export function LoginPage() {
         ) : (
           <form onSubmit={handleCodeSubmit} className="space-y-4">
             <p className="text-sm text-slate-400">
-              Telegram botda «🔑 Yangi kod olish» tugmasini bosing va olingan 8 belgili kodni kiriting.
+              Telegram botda avval «📱 Raqamimni yuborish», keyin «🔑 Yangi kod olish» tugmasini bosing va olingan 8 belgili kodni kiriting.
             </p>
             <Input
               label="Kod"

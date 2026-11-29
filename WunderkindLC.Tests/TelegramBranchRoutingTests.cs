@@ -253,8 +253,8 @@ public class TelegramBranchRoutingTests
         var src = Repo("WunderkindLC.Server", "Controllers", "InternalTelegramController.cs");
         Assert.Contains("AppSecrets.TelegramPollingDisabled", src);
         Assert.Contains("TelegramBranchRouting.SecretMatches", src);
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(src, @"\[Http(Get|Post)\(").Count);
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(src, @"if \(!Open\(\)\) return NotFound\(\);").Count);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(src, @"\[Http(Get|Post)\(").Count);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(src, @"if \(!Open\(\)\) return NotFound\(\);").Count);
     }
 
     [Fact]

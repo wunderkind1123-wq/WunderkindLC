@@ -3,9 +3,10 @@ import type { ReactNode } from 'react'
 import type { User } from '@/types'
 import posthog from '@/lib/posthog'
 import { AuthContext } from './auth-context'
-import { login as loginRequest, otpLogin, fetchMe } from '@/api/services/auth'
+import { login as loginRequest, otpLogin, fetchMe, telegramLogin } from '@/api/services/auth'
 import { api, USE_MOCK } from '@/api/client'
 import { linkTelegramChat } from '@/lib/telegramLink'
+import { setTelegramAutoLogin } from '@/lib/telegramAutoLogin'
 
 // JWT endi localStorage'da EMAS — HttpOnly `at` cookie'sida (XSS token o'g'irlay olmaydi).
 // Faqat `user` optimistik startup uchun saqlanadi (maxfiy sir emas), haqiqat manbai — GET /auth/me.
@@ -46,6 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // yutib yuboramiz va quyidagi klient tozalash HAR HOLDA bajariladi.
     if (!USE_MOCK) api.post('/auth/logout').catch(() => {})
 
+    // «Chiqish» bosildi — shu ochilishda parolsiz kirish o'zi qayta ishga tushmasin.
+    setTelegramAutoLogin(false)
     posthog.reset()
     identifiedUserId.current = null
     localStorage.removeItem(USER_KEY)
@@ -74,6 +77,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (code: string) => {
       const { user: u } = await otpLogin(code)
       return applySession(u)
+    },
+    [applySession],
+  )
+
+  const loginWithTelegram = useCallback(
+    async (initData: string, accountKey?: string) => {
+      const result = await telegramLogin(initData, accountKey)
+      if (result.user) {
+        setTelegramAutoLogin(true)
+        applySession(result.user)
+      }
+      return result
     },
     [applySession],
   )
@@ -111,8 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [identifyUser, logout])
 
   const value = useMemo(
-    () => ({ user, isAuthenticated: !!user, login, loginWithCode, logout, updateUser }),
-    [user, login, loginWithCode, logout, updateUser],
+    () => ({ user, isAuthenticated: !!user, login, loginWithCode, loginWithTelegram, logout, updateUser }),
+    [user, login, loginWithCode, loginWithTelegram, logout, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

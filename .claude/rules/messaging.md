@@ -108,6 +108,9 @@ chidamlilik va Telegram tezlik chegarasi — hammasi shu jadvaldan.
 
 ### Kim oladi — qarindoshlik va auditoriya
 
+⚠️ **2026-11-29: telefon orqali ulanish QAYTDI** (o'z kontakti, parolsiz kirish) — `auth-sessions.md` §7. Pastdagi
+«telefon orqali ro'yxatdan o'tish olib tashlandi» va «telefon so'ralmaydi» bandlari ESKIRGAN.
+
 - **🔒 BOTDAN FAQAT ULANGAN CHAT FOYDALANADI (2026-10-13, egasi: "login paroli bo'lmagan odam umuman foydalana
   olmasligi kerak").** Qoida — `BotAccess` (sof, `BotSecurityTests`). Ulanmagan (TelegramRegistration'siz) SHAXSIY chat:
   `/start` → salom + klaviaturada FAQAT «📱 Panel» (`StartKeyboard()` — kitob ham, adminga murojaat ham YO'Q) + inline

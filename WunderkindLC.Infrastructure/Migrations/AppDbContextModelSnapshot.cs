@@ -18,7 +18,7 @@ namespace WunderkindLC.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.34")
+                .HasAnnotation("ProductVersion", "8.0.33")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
@@ -10155,6 +10155,25 @@ namespace WunderkindLC.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("TelegramGroups");
+                });
+
+            modelBuilder.Entity("WunderkindLC.Domain.TelegramPhoneLogin", b =>
+                {
+                    b.Property<long>("ChatId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("VerifiedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.HasKey("ChatId");
+
+                    b.HasIndex("Phone");
+
+                    b.ToTable("TelegramPhoneLogins");
                 });
 
             modelBuilder.Entity("WunderkindLC.Domain.TelegramRegistration", b =>

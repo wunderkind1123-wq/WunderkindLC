@@ -103,6 +103,7 @@ api.interceptors.response.use(
     const isAuthCall =
       url.includes('/auth/login') ||
       url.includes('/auth/otp-login') ||
+      url.includes('/auth/telegram-login') ||
       url.includes('/auth/refresh')
 
     // Refresh yo'li bilan tiklab bo'lmaydigan holatlar: 401 emas, auth so'rovi, config yo'q,

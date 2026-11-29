@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { User } from '@/types'
+import type { TelegramLoginResult } from '@/api/services/auth'
 
 export interface AuthContextValue {
   /** Joriy foydalanuvchi yoki kirilmagan bo'lsa null */
@@ -9,6 +10,8 @@ export interface AuthContextValue {
   login: (email: string, password: string) => Promise<User>
   /** Bot orqali olingan bir martalik kod bilan kirish (parol o'rniga) */
   loginWithCode: (code: string) => Promise<User>
+  /** «📱 Panel» ichida parolsiz kirish; bir nechta profil bo'lsa ular qaytadi (sessiyasiz) */
+  loginWithTelegram: (initData: string, accountKey?: string) => Promise<TelegramLoginResult>
   logout: () => void
   /** Joriy foydalanuvchi ma'lumotini yangilash (masalan, akkaunt sozlamalaridan keyin) */
   updateUser: (user: User) => void

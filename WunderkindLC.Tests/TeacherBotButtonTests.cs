@@ -25,15 +25,16 @@ public class TeacherBotButtonTests
         var rows = Rows(TelegramBotService.RegisteredKeyboard(books: true, panel: true));
         var first = rows[0][0];
         Assert.Equal(TelegramBotService.PanelButtonText, first.GetProperty("text").GetString());
-        Assert.Equal(TelegramBotService.PanelUrl, first.GetProperty("web_app").GetProperty("url").GetString());
-        Assert.Single(Buttons(rows), b => b.TryGetProperty("web_app", out _));
+        // Oddiy matn tugmasi: klaviaturadagi web_app initData bermaydi (parolsiz kirib bo'lmasdi).
+        Assert.False(first.TryGetProperty("web_app", out _));
+        Assert.Single(Buttons(rows), b => b.GetProperty("text").GetString() == TelegramBotService.PanelButtonText);
     }
 
     [Fact]
     public void Ochuvchi_bolmagan_chatda_panel_tugmasi_YOQ()
     {
         var rows = Rows(TelegramBotService.RegisteredKeyboard(books: true, panel: false));
-        Assert.DoesNotContain(Buttons(rows), b => b.TryGetProperty("web_app", out _));
+        Assert.DoesNotContain(Buttons(rows), b => b.GetProperty("text").GetString() == TelegramBotService.PanelButtonText);
     }
 
     [Fact]

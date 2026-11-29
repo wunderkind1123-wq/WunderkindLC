@@ -16,11 +16,11 @@ namespace WunderkindLC.Application.Services;
 
 /// <summary>
 /// Telegram botni long polling (getUpdates) orqali yurituvchi fon xizmati.
-/// Oqim (2026-10-12 dan — bitta bot hamma uchun, TELEFON SO'RALMAYDI): /start → MAJBURIY kanal obunasi
-/// (sozlangan bo'lsa) → «📱 Panel» tugmasi (Mini App). Foydalanuvchi Panel ichida login/parol bilan kirganda
-/// chat uning akkauntiga bog'lanadi (<see cref="Messaging.TelegramMiniAppLink"/>, <c>POST api/telegram/link</c>).
-/// 🔒 2026-10-13: ulanmagan chat /start va Panel'dan boshqa hech narsadan foydalana olmaydi (<see cref="Messaging.BotAccess"/>);
-/// telefon/kontakt orqali ulanish OLIB TASHLANDI — raqam hech qachon kirish bermaydi.
+/// Oqim (2026-11-29 dan): /start → MAJBURIY kanal obunasi (sozlangan bo'lsa) → «📱 Raqamimni yuborish» (kontakt tugmasi).
+/// Yuboruvchining O'Z kontakti bazadagi raqamga mos kelsa chat ulanadi (<see cref="Messaging.PhoneLogin"/>) va «📱 Panel»
+/// parolsiz ochiladi. QO'LDA YOZILGAN raqam qabul qilinmaydi. Superadmin faqat login/parol bilan (Panel ichida —
+/// <see cref="Messaging.TelegramMiniAppLink"/>).
+/// 🔒 Ulanmagan chat /start, kontakt va Panel'dan boshqa hech narsadan foydalana olmaydi (<see cref="Messaging.BotAccess"/>).
 /// Token sozlanmagan bo'lsa xizmat kutadi (sayt baribir ishlaydi).
 /// (2026-10: ilova (APK) fayli yuborish va bot orqali ONLAYN TEST olib tashlandi.)
 /// Support rejimi: /support → Mode="support" → keyingi matnlar adminga ketadi.
@@ -44,6 +44,8 @@ public class TelegramBotService(
     private const string WebAppUrl = "https://lc.wunderkindedu.uz/";
     /// <summary>Telefon klaviaturasidagi "adminga murojaat" tugmasi matni (reply keyboard).</summary>
     private const string SupportButtonText = "✍️ Adminga murojaat";
+    /// <summary>Kontakt tugmasi (<c>request_contact</c>) — parolsiz kirishning YAGONA yo'li.</summary>
+    public const string ContactButtonText = "📱 Raqamimni yuborish";
     /// <summary>Ro'yxatdan o'tgan foydalanuvchi klaviaturasidagi "bir martalik kod olish" tugmasi matni.</summary>
     private const string OtpButtonText = "🔑 Yangi kod olish";
     /// <summary>
@@ -220,7 +222,7 @@ public class TelegramBotService(
             await HandleUpdateAsync(upd, ct);
             return;
         }
-        var route = await branchRouter.RouteAsync(upd, IsLinkedChatAsync, ct);
+        var route = await branchRouter.RouteAsync(upd, IsLinkedChatAsync, ct, HasPhoneAsync);
         if (route.Handled) return;
         if (route.Failure is { } failed)
         {
@@ -231,6 +233,13 @@ public class TelegramBotService(
             return;
         }
         await HandleUpdateAsync(route.Local, ct);
+    }
+
+    private async Task<bool> HasPhoneAsync(string phone, CancellationToken ct)
+    {
+        using var scope = sp.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+        return (await PhoneLogin.FindAsync(db, phone, ct)).Count > 0;
     }
 
     /// <summary>Branch instance: an update the home instance forwarded (<c>api/internal/telegram/update</c>).</summary>
@@ -274,6 +283,13 @@ public class TelegramBotService(
 
         var text = msg.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "";
 
+        // «📱 Raqamimni yuborish»: ulanmagan chat ham yuboradi (BotAccess.Action.Contact). Raqamning O'ZI tarixga yozilmaydi.
+        if (msg.TryGetProperty("contact", out _))
+        {
+            await HandleContactAsync(chatId, msg, ct);
+            return;
+        }
+
         if (text.StartsWith("/start"))
         {
             await LogInAsync(chatId, text, ct);
@@ -287,18 +303,19 @@ public class TelegramBotService(
         // yozilmaydi: begona odamning yozishmasi «Support Telegram»ga tushmasin.
         if (!BotAccess.Allowed(await IsLinkedChatAsync(chatId, ct), BotAccess.Action.Message))
         {
-            // Ulanmagan chatdagi «📱 Panel» (endi ODDIY matn tugmasi — StartKeyboard) — inline tugma beriladi: undan
-            // ochilgan Panel initData oladi va login bilan chat avtomatik ulanadi. Qolgan hammasi — GateText.
-            var reply = text == PanelButtonText ? StartWelcomeText : GateText;
-            await telegram.SendMessageAsync(chatId, reply, PanelInline, ct);
+            // Ulanmagan chatdagi «📱 Panel» (ODDIY matn tugmasi) — inline Panel: superadmin login/parol bilan shu yerdan
+            // kiradi. Yozilgan raqam va boshqa hamma narsa — kontakt tugmasi ko'rsatiladi.
+            if (text == PanelButtonText)
+                await telegram.SendMessageAsync(chatId, PanelPasswordText, PanelInline, ct);
+            else
+                await telegram.SendMessageAsync(chatId, LooksLikePhone(text) ? TypedPhoneText : GateText, StartKeyboard(), ct);
             return;
         }
 
-        // Telefon raqami endi KERAK EMAS (kirish faqat login/parol bilan) — yuborilgan kontakt hech narsaga bog'lanmaydi.
-        if (msg.TryGetProperty("contact", out _))
+        // Klaviaturadagi «📱 Panel» — inline tugma beramiz: faqat shunday ochilgan Mini App initData oladi (parolsiz kirish).
+        if (text == PanelButtonText)
         {
-            await SendAsync(chatId, "ℹ️ Telefon raqami kerak emas — pastdagi tugmalardan foydalaning.",
-                await LinkedKeyboardAsync(ct), ct);
+            await telegram.SendMessageAsync(chatId, "Quyidagi tugma bilan oching 👇", PanelInline, ct);
             return;
         }
 
@@ -373,6 +390,65 @@ public class TelegramBotService(
                 // Tanilmagan matn — jim qolmaymiz: «📱 Panel» yo'riqnomasi.
                 await SendAsync(chatId, StartHintText, RegisteredKeyboard(await BookSalesEnabledAsync(db, ct), panel: true), ct);
             }
+        }
+    }
+
+    /// <summary>
+    /// The number of a contact message that proves it is the SENDER's own: the contact's <c>user_id</c> equals the
+    /// sender, and it was neither forwarded nor posted through another bot. Otherwise null — someone else's contact
+    /// card must never open their account.
+    /// </summary>
+    internal static string? OwnContactPhone(JsonElement msg)
+    {
+        if (msg.TryGetProperty("forward_origin", out _) || msg.TryGetProperty("forward_date", out _)
+            || msg.TryGetProperty("via_bot", out _)) return null;
+        if (!msg.TryGetProperty("contact", out var contact)) return null;
+        if (!msg.TryGetProperty("from", out var from) || !from.TryGetProperty("id", out var fromId)) return null;
+        if (!contact.TryGetProperty("user_id", out var userId) || userId.ValueKind != JsonValueKind.Number
+            || userId.GetInt64() != fromId.GetInt64()) return null;
+        return contact.TryGetProperty("phone_number", out var phone) ? phone.GetString() : null;
+    }
+
+    /// <summary>Did the user TYPE a number instead of pressing the button?</summary>
+    internal static bool LooksLikePhone(string text) =>
+        text.Count(char.IsAsciiDigit) >= 7 && text.All(c => char.IsAsciiDigit(c) || c is '+' or '-' or ' ' or '(' or ')');
+
+    /// <summary>Parolsiz kirish: o'z kontakti → <see cref="Messaging.PhoneLogin.RegisterAsync"/> → ulanish + inline Panel.</summary>
+    private async Task HandleContactAsync(long chatId, JsonElement msg, CancellationToken ct)
+    {
+        var raw = OwnContactPhone(msg);
+        if (raw is null)
+        {
+            await SendAsync(chatId, ForeignContactText, StartKeyboard(), ct);
+            return;
+        }
+        if (!await CheckSubscriptionForStartAsync(chatId, ct)) return;
+
+        try
+        {
+            await UpsertBotUserOnStartAsync(chatId, msg, ct);
+            await LogInAsync(chatId, "[telefon raqami yuborildi]", ct);
+
+            using var scope = sp.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+            var outcome = await PhoneLogin.RegisterAsync(
+                db, chatId, PhoneLogin.FromContact(raw), SenderName(msg), ct);
+            if (outcome is null)
+            {
+                await db.SaveChangesAsync(ct);
+                await SendAsync(chatId, PhoneNotFoundText, StartKeyboard(), ct);
+                return;
+            }
+            var audit = scope.ServiceProvider.GetRequiredService<AuditService>();
+            await TelegramLinkFlow.CompleteAsync(db, audit, telegram, autoMsg, logger, outcome, chatId,
+                replyWhenNothingNew: true, ct, how: "telefon raqami orqali");
+            await SendAsync(chatId, "✅ Raqamingiz tasdiqlandi. Kabinetingizni oching 👇", PanelInline, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Raqam LOGGA yozilmaydi.
+            logger.LogWarning(ex, "Kontakt orqali ulashda xato: chat {Chat}", chatId);
+            await SendAsync(chatId, "❗️ Ulab bo'lmadi. Birozdan keyin qayta urinib ko'ring.", StartKeyboard(), ct);
         }
     }
 
@@ -535,7 +611,7 @@ public class TelegramBotService(
         // tugmalari ham yopiq. Tarixga yozilmaydi.
         if (!BotAccess.Allowed(await IsLinkedChatAsync(chatId, ct), BotAccess.Action.Callback, data))
         {
-            await telegram.SendMessageAsync(chatId, GateText, PanelInline, ct);
+            await telegram.SendMessageAsync(chatId, GateText, StartKeyboard(), ct);
             return;
         }
         await LogInAsync(chatId, $"[tugma bosildi: {data}]", ct);
@@ -703,30 +779,21 @@ public class TelegramBotService(
             }
         }
 
-        // 2026-10-12 (owner: one bot for everyone, NO phone sharing): the chat is linked when its owner logs in
-        // inside «📱 Panel» (TelegramLinkController / TelegramMiniAppLink), not by a phone number.
-        using (var scope = sp.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
-            await SendAsync(chatId, "Assalomu alaykum! 👋", StartKeyboard(), ct);
-            // Xabar ICHIDAGI (inline) tugma: shu yo'l bilan ochilgan Panel Telegram initData oladi va login'dan keyin
-            // chat O'ZI ulanadi. Pastki klaviatura tugmasi initData bermaydi (u yerda Panel'dagi «Bot xabarlarini yoqish»).
-            await SendAsync(chatId, StartWelcomeText, PanelInline, ct);
-        }
+        // Ulanmagan chat: faqat kontakt tugmasi (parolsiz kirish) va «📱 Panel» (superadmin).
+        await SendAsync(chatId, "Assalomu alaykum! 👋\n\n" + StartWelcomeText, StartKeyboard(), ct);
     }
 
     /// <summary>Berilgan o'quvchilardan bot orqali KIRISH MA'LUMOTI olishga haqli bo'lganlarining id'lari.
-    /// Aktiv = arxivlanmagan + admin login'ini cheklamagan + kamida bitta guruh a'zoligi Status=="active"
-    /// (admin "O'quvchilar" ro'yxatidagi «Aktiv / Aktiv emas» belgisi bilan bir xil mantiq). Ya'ni
-    /// arxivdagi, sinov (trial), muzlatilgan (frozen) yoki umuman guruhsiz o'quvchiga login/parol ham,
-    /// bir martalik kod ham yuborilmaydi.</summary>
+    /// Haqli = arxivlanmagan + admin login'ini cheklamagan + kamida bitta guruh a'zoligi "active" yoki "trial"
+    /// (parolsiz kirish bilan bir xil — <see cref="Messaging.PhoneLogin"/>). Arxivdagi, muzlatilgan (frozen) yoki
+    /// umuman guruhsiz o'quvchiga bir martalik kod yuborilmaydi.</summary>
     private static async Task<HashSet<string>> ActiveStudentIdsAsync(
         IAppDbContext db, IReadOnlyCollection<Student> students, CancellationToken ct)
     {
         var ids = students.Where(s => !s.IsArchived && !s.LoginBlocked).Select(s => s.Id).ToList();
         if (ids.Count == 0) return new HashSet<string>();
         var active = await db.StudentGroups
-            .Where(sg => ids.Contains(sg.StudentId) && sg.IsActive && sg.Status == "active")
+            .Where(sg => ids.Contains(sg.StudentId) && sg.IsActive && (sg.Status == "active" || sg.Status == "trial"))
             .Select(sg => sg.StudentId)
             .Distinct()
             .ToListAsync(ct);
@@ -829,9 +896,9 @@ public class TelegramBotService(
         if (regs.Count == 0)
         {
             await SendAsync(chatId,
-                "Bir martalik kod faqat botga ulangan akkauntga beriladi. Avval «" + PanelButtonText
-                + "» tugmasi orqali login va parolingiz bilan kiring — shundan keyin bot sizni taniydi.",
-                PanelInline, ct);
+                "Bir martalik kod faqat botga ulangan akkauntga beriladi. Avval «" + ContactButtonText
+                + "» tugmasini bosing.",
+                StartKeyboard(), ct);
             return;
         }
 
@@ -1049,33 +1116,45 @@ public class TelegramBotService(
     {
         var rows = new List<object[]>();
         // O'qituvchi yoki o'quvchi/ota-onaga — BITTA «📱 Panel» tugmasi ENG TEPADA; portalni rol tanlaydi.
-        if (panel) rows.Add(new object[] { new { text = PanelButtonText, web_app = new { url = PanelUrl } } });
+        // ⚠️ ODDIY matn tugmasi: klaviaturadagi web_app tugmasi initData bermaydi (parolsiz kirib bo'lmasdi) — bosilsa
+        // bot inline «📱 Panelni ochish» beradi.
+        if (panel) rows.Add(new object[] { new { text = PanelButtonText } });
         rows.Add(new object[] { new { text = OtpButtonText } });
         if (books) rows.Add(new object[] { new { text = BookShopBotService.BooksButtonText } });
         rows.Add(new object[] { new { text = SupportButtonText } });
         return new { keyboard = rows.ToArray(), resize_keyboard = true, one_time_keyboard = false };
     }
 
-    /// <summary>Botga hali ULANMAGAN chat klaviaturasi (2026-10-13, egasining qarori): FAQAT «📱 Panel» — kitob ham,
-    /// adminga murojaat ham YO'Q (login/parolsiz odam botdan foydalanmaydi — <see cref="BotAccess"/>). Kirgach chat
-    /// akkauntga bog'lanadi (<see cref="TelegramMiniAppLink"/>) va <see cref="RegisteredKeyboard"/> chiqadi.
-    /// <para>⚠️ 2026-10-15: tugma ODDIY MATN (web_app EMAS). Klaviaturadagi web_app tugmasidan ochilgan Panel initData
-    /// olmasdi — chat ulanmas va ota-onadan «🔔 Bot xabarlarini yoqish» bosish talab qilinardi. Endi bosilsa bot inline
-    /// «📱 Panelni ochish» beradi (initData bilan) — login bilan chat AVTOMATIK ulanadi.</para></summary>
+    /// <summary>Botga hali ULANMAGAN chat klaviaturasi: «📱 Raqamimni yuborish» (kontakt — parolsiz kirish) va oddiy matnli
+    /// «📱 Panel» (superadmin login/parol bilan). Kitob ham, adminga murojaat ham YO'Q (<see cref="BotAccess"/>).</summary>
     public static object StartKeyboard() => new
     {
-        keyboard = new[] { new object[] { new { text = PanelButtonText } } },
+        keyboard = new[]
+        {
+            new object[] { new { text = ContactButtonText, request_contact = true } },
+            new object[] { new { text = PanelButtonText } },
+        },
         resize_keyboard = true,
         is_persistent = true,
         one_time_keyboard = false,
     };
 
-    /// <summary>Ulanmagan chat /start'dan boshqa narsa yozsa yoki tugma bossa — javob (+ <see cref="PanelInline"/>).</summary>
+    /// <summary>Ulanmagan chat /start'dan boshqa narsa yozsa yoki tugma bossa — javob (+ <see cref="StartKeyboard"/>).</summary>
     public const string GateText =
         "🔒 Bu bot faqat markaz o'quvchilari, ota-onalari va xodimlari uchun.\n\n"
-        + "Foydalanish uchun quyidagi «📱 Panelni ochish» tugmasini bosing va markaz bergan login/parol bilan kiring — "
-        + "shundan keyin bot sizni taniydi.\n"
-        + "Login/parolingiz bo'lmasa, markaz ma'muriyatiga murojaat qiling.";
+        + "Kirish uchun pastdagi «" + ContactButtonText + "» tugmasini bosing.";
+
+    public const string TypedPhoneText =
+        "❗️ Raqamni yozib yuborish qabul qilinmaydi. Pastdagi «" + ContactButtonText + "» tugmasini bosing.";
+
+    public const string ForeignContactText =
+        "❗️ Faqat O'ZINGIZNING raqamingiz qabul qilinadi. Pastdagi «" + ContactButtonText + "» tugmasini bosing.";
+
+    public const string PhoneNotFoundText =
+        "❗️ Bu raqam bo'yicha faol o'quvchi yoki xodim topilmadi.\n\n"
+        + "Raqamingizni profilga qo'shish uchun markaz ma'muriyatiga murojaat qiling.";
+
+    public const string PanelPasswordText = "Login va parol bilan kirish uchun quyidagi tugmani bosing 👇";
 
     /// <summary>Chat biror akkauntga ulanganmi (<see cref="BotAccess"/>).</summary>
     private async Task<bool> IsLinkedChatAsync(long chatId, CancellationToken ct)
@@ -1085,18 +1164,10 @@ public class TelegramBotService(
         return await db.TelegramRegistrations.AnyAsync(r => r.ChatId == chatId, ct);
     }
 
-    private async Task<object> LinkedKeyboardAsync(CancellationToken ct)
-    {
-        using var scope = sp.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
-        return RegisteredKeyboard(await BookSalesEnabledAsync(db, ct), panel: true);
-    }
-
     /// <summary>Ulanmagan chatga /start javobi.</summary>
     public const string StartWelcomeText =
-        "Quyidagi «📱 Panelni ochish» tugmasini bosing va markaz bergan login/parolingiz bilan kiring — o'quvchi va ota-ona "
-        + "kabineti yoki o'qituvchi paneli shu yerda ochiladi.\n\n"
-        + "🔔 Panelga bir marta kirganingizdan keyin markaz xabarlari (davomat, to'lov, e'lonlar) shu chatga keladi.";
+        "Kirish uchun pastdagi «" + ContactButtonText + "» tugmasini bosing. Raqamni qo'lda yozish shart emas.\n\n"
+        + "🔔 Shundan keyin markaz xabarlari (davomat, to'lov, e'lonlar) ham shu chatga keladi.";
 
     /// <summary>Tanilmagan matnga javob.</summary>
     public const string StartHintText = "Panelni ochish uchun pastdagi «" + PanelButtonText + "» tugmasini bosing 👇";

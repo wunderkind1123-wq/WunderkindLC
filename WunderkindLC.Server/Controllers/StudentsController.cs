@@ -1148,7 +1148,11 @@ public partial class StudentsController(
         // TELEGRAM: ota-ona (yoki o'quvchi) raqami tuzatilgan bo'lsa ESKI raqam bilan ulangan chat
         // endi qarz/davomat xabarlarini olmasin va kirish kodini so'ray olmasin (`TelegramLinks`).
         if (TelegramLinks.PhonesChanged(phonesBefore, student))
+        {
             await TelegramLinks.PruneStaleAsync(db, audit, student, "raqam o'zgardi");
+            // Raqam — kirish omili (parolsiz kirish): eski raqam egasining ochiq sessiyasi ham tugaydi.
+            if (student.UserId is not null) await RefreshTokenService.RevokeAllForUserAsync(db, student.UserId);
+        }
 
         await db.SaveChangesAsync();
         return NoContent();

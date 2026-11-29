@@ -109,7 +109,7 @@ public static class McpReadOnlyGrants
 #pragma warning disable CS0618 // legacy entities (removed 2026-10), tables kept until a confirmed drop
     public static readonly Type[] Forbidden =
     [
-        typeof(RefreshToken), typeof(LoginOtpCode), typeof(TrustedDevice), typeof(FaceChallenge),
+        typeof(RefreshToken), typeof(LoginOtpCode), typeof(TelegramPhoneLogin), typeof(TrustedDevice), typeof(FaceChallenge),
         typeof(LoginFaceCheck), typeof(StudentFaceProfile), typeof(DeviceToken), typeof(Camera),
         typeof(CtiAgent), typeof(IgAccount), typeof(IgOAuthState), typeof(IgAdAccount), typeof(BotUser),
         typeof(CareerBotUser), typeof(TestBotSession), typeof(BookBotSession), typeof(ArchivedRecord),

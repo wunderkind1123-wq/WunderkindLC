@@ -77,6 +77,7 @@ public partial interface IAppDbContext
     DbSet<PushMessage> PushMessages { get; }
     DbSet<TelegramRegistration> TelegramRegistrations { get; }
     DbSet<LoginOtpCode> LoginOtpCodes { get; }
+    DbSet<TelegramPhoneLogin> TelegramPhoneLogins { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<BotUser> BotUsers { get; }
     DbSet<TelegramGroup> TelegramGroups { get; }

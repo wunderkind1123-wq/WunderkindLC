@@ -12,20 +12,20 @@ public static class TelegramLinkFlow
     /// <param name="replyWhenNothingNew">The keyboard path closes the Mini App, so the chat always gets an answer.</param>
     public static async Task CompleteAsync(
         IAppDbContext db, AuditService audit, TelegramService telegram, AutoMessageService? autoMsg, ILogger logger,
-        TelegramMiniAppLink.Outcome o, long chatId, bool replyWhenNothingNew, CancellationToken ct)
+        TelegramMiniAppLink.Outcome o, long chatId, bool replyWhenNothingNew, CancellationToken ct, string how = "Panel orqali kirishda")
     {
         // One audit row per NEW link (never the chat id).
         foreach (var reg in o.NewStudentLinks)
         {
             var s = o.Students.First(x => x.Id == reg.StudentId);
             audit.Record(AuditService.EntityStudent, s.Id, "update",
-                $"Telegram ulandi (Panel orqali kirishda): {s.FullName}", studentId: s.Id);
+                $"Telegram ulandi ({how}): {s.FullName}", studentId: s.Id);
         }
         foreach (var t in o.NewTeachers)
             audit.Record("TeacherSalary", t.Id, "update",
-                $"Telegram ulandi (Panel orqali kirishda): {t.FullName}", teacherId: t.Id);
+                $"Telegram ulandi ({how}): {t.FullName}", teacherId: t.Id);
         if (o.NewStaffLink && o.Staff is not null)
-            audit.Record("Staff", o.Staff.Id, "update", $"Telegram ulandi (Panel orqali kirishda): {o.Staff.FullName}");
+            audit.Record("Staff", o.Staff.Id, "update", $"Telegram ulandi ({how}): {o.Staff.FullName}");
 
         await db.SaveChangesAsync(ct);
 

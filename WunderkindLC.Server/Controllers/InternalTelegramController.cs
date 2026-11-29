@@ -33,6 +33,15 @@ public class InternalTelegramController(TelegramBotService bot, IHostApplication
         return Ok();
     }
 
+    public record PhoneQuery(string? Phone);
+
+    [HttpPost("knows-phone")]
+    public async Task<IActionResult> KnowsPhone([FromBody] PhoneQuery q, [FromServices] IAppDbContext db, CancellationToken ct)
+    {
+        if (!Open()) return NotFound();
+        return Ok(new { found = (await PhoneLogin.FindAsync(db, q.Phone ?? "", ct)).Count > 0 });
+    }
+
     [HttpGet("knows")]
     public async Task<IActionResult> Knows([FromQuery] long chatId, [FromServices] IAppDbContext db, CancellationToken ct)
     {
