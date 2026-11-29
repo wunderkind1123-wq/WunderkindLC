@@ -137,17 +137,21 @@ public class TelegramMiniAppLinkTests
     }
 
     [Fact]
-    public void Ulanmagan_chat_klaviaturasi_FAQAT_Panel_kitob_support_telefon_YOQ()
+    public void Ulanmagan_chat_klaviaturasi_kontakt_va_Panel_kitob_support_YOQ()
     {
         var rows = JsonDocument.Parse(JsonSerializer.Serialize(TelegramBotService.StartKeyboard()))
             .RootElement.GetProperty("keyboard").EnumerateArray().ToList();
-        var button = Assert.Single(Assert.Single(rows).EnumerateArray());
+        Assert.Equal(2, rows.Count);
+        var contact = Assert.Single(rows[0].EnumerateArray());
+        Assert.Equal(TelegramBotService.ContactButtonText, contact.GetProperty("text").GetString());
+        Assert.True(contact.GetProperty("request_contact").GetBoolean());
+        var button = Assert.Single(rows[1].EnumerateArray());
         Assert.Equal(TelegramBotService.PanelButtonText, button.GetProperty("text").GetString());
         // 2026-10-15: ODDIY matn tugmasi — klaviaturadagi web_app tugmasi initData bermaydi (chat ulanmasdi).
         Assert.False(button.TryGetProperty("web_app", out _));
         Assert.False(button.TryGetProperty("request_contact", out _));
-        Assert.DoesNotContain("telefon", TelegramBotService.StartWelcomeText, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("login/parol", TelegramBotService.GateText);
+        Assert.Contains(TelegramBotService.ContactButtonText, TelegramBotService.StartWelcomeText);
+        Assert.Contains(TelegramBotService.ContactButtonText, TelegramBotService.GateText);
     }
 
     /// <summary>
@@ -164,7 +168,7 @@ public class TelegramMiniAppLinkTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "WunderkindLC.slnx"))) dir = dir.Parent;
         var bot = File.ReadAllText(Path.Combine(dir!.FullName, "WunderkindLC.Application", "Services", "TelegramBotService.cs"));
-        Assert.Contains("var reply = text == PanelButtonText ? StartWelcomeText : GateText;", bot);
+        Assert.Contains("SendMessageAsync(chatId, PanelPasswordText, PanelInline, ct)", bot);   // superadmin: password
         Assert.Contains("await telegram.SetMenuButtonAsync(PanelUrl,", bot);
     }
 
@@ -228,7 +232,7 @@ public class TelegramMiniAppLinkTests
         branch = branch[..branch.IndexOf("return;", StringComparison.Ordinal)];
         Assert.Contains("LogInAsync(chatId, \"[Panel: botga ulash so'rovi]\"", branch);
         Assert.DoesNotContain("LogInAsync(chatId, data", branch);
-        Assert.Contains("SendAsync(chatId, StartWelcomeText, PanelInline, ct)", src);   // inline launch → initData
+        Assert.Contains("SendAsync(chatId, \"✅ Raqamingiz tasdiqlandi. Kabinetingizni oching 👇\", PanelInline, ct)", src);   // inline launch → initData
         var ctrl = File.ReadAllText(Path.Combine(dir.FullName, "WunderkindLC.Server", "Controllers", "TelegramLinkController.cs"));
         Assert.Contains("tokens.Issue(uid,", ctrl);   // token bound to the session's account
     }

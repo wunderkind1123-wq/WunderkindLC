@@ -9,6 +9,7 @@ paths:
   - "WunderkindLC.Server/Controllers/AdminFaceController.cs"
   - "WunderkindLC.Server/Controllers/StudentFaceController.cs"
   - "WunderkindLC.Application/Services/FaceLoginService.cs"
+  - "WunderkindLC.Application/Services/Messaging/PhoneLogin.cs"
 ---
 
 # Kirish va sessiyalar qoidalari
@@ -237,3 +238,33 @@ startupda qayta uriniladi. Qolganlari — guruh oynasidagi bir tugma bilan.
   tilga olinsa test qizaradi (`McpCredentialVaultTests`, PostgreSQL'da haqiqiy rol bilan `42501` tekshiriladi).
 - **Audit / log** — faqat "qayta yaratildi / eksport qilindi" fakti; `PendingPasswordChange.ToString()` parolni
   chiqarmaydi; arxiv suratlari va API javoblari `PendingPassword` ni serializatsiya qilmaydi (`[JsonIgnore]`).
+
+## 7. PAROLSIZ KIRISH — telefon raqami orqali (2026-11-29, egasining qarori)
+
+Migratsiya `AddTelegramPhoneLogin`. Qoida — `PhoneLogin` (sof/so'rov), testlar — `PhoneLoginTests`.
+
+1. Botda «📱 Raqamimni yuborish» (`request_contact`). FAQAT yuboruvchining O'Z kontakti (`contact.user_id == from.id`,
+   forward va `via_bot` emas — `TelegramBotService.OwnContactPhone`). Qo'lda yozilgan raqam rad etiladi.
+2. Raqam TO'LIQ solishtiriladi (`998XXXXXXXXX`) — oxirgi 9 raqam (`PhoneUtil.Key`) bilan EMAS (chet el raqami).
+3. `TelegramPhoneLogins` faqat chat ↔ raqam saqlaydi; KIM kirishi har safar joriy ma'lumotdan hisoblanadi.
+   ⚠️ `TelegramRegistrations` parolsiz kirishga ASOS EMAS (parol bilan, begona telefonda ham yaratilgan bo'lishi mumkin).
+4. `POST api/auth/telegram-login` — imzolangan `initData` + o'sha jadval. Bir nechta profil — tanlash. Oddiy brauzerda
+   ishlamaydi (u yerda botdan bir martalik kod).
+
+| Kim | Kiradimi |
+|---|---|
+| O'quvchi: 4 raqamdan biri, a'zolik `active`/`trial` | Ha |
+| Muzlatilgan, guruhsiz, arxiv, login bloklangan | Yo'q |
+| O'qituvchi (arxiv/blok emas), xodim, admin | Ha |
+| **superadmin** | **HECH QACHON** — login/parol |
+| Lid | Hozircha yo'q (2-bosqich: faqat sinov darsi sahifasi) |
+
+- Raqam o'zgarsa (o'quvchi, o'qituvchi, xodim) — eski chat uziladi, sessiyalar tugaydi. Yangi raqam yozuv yo'li
+  qo'shsangiz — `DetachOldNumberAsync`/`PruneStaleAsync` va `RevokeAllForUserAsync`.
+- ⚠️ Huquq KIRISH paytida tekshiriladi: keyin muzlatilgan o'quvchining ochiq sessiyasi o'zi tugamaydi.
+- Klaviaturadagi «📱 Panel» — ODDIY matn (web_app klaviaturadan initData bermaydi); bot inline tugma beradi.
+- Filiallar: notanish chatning kontaktini asosiy nusxa raqami bor filialga uzatadi (`knows-phone`, POST).
+- O'tish davri: login/parol ham ishlaydi (2–4 hafta), keyin alohida ish sifatida olib tashlanadi.
+- §5 dagi yuz tekshiruvi bu yo'lda ham so'ralmaydi (`deviceId` yo'q).
+- ⚠️ **Raqam = parol:** o'qituvchi/xodim raqamini o'zgartirish `HasFullAccess("teachers.list" | "staff")` talab qiladi
+  (§3 darvozasi). O'quvchi raqami — avvalgidek `students` tahrir ruxsati bilan (egasi bilishi kerak bo'lgan cheklov).

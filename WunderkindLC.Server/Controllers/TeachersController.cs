@@ -6,6 +6,7 @@ using WunderkindLC.Infrastructure.Data;
 using WunderkindLC.Application.Dtos;
 using WunderkindLC.Domain;
 using WunderkindLC.Application.Services;
+using WunderkindLC.Application.Services.Messaging;
 
 namespace WunderkindLC.Server.Controllers;
 
@@ -16,6 +17,8 @@ namespace WunderkindLC.Server.Controllers;
 public class TeachersController(AppDbContext db, AuditService audit, IConfiguration config) : ControllerBase
 {
     private const int MinPasswordLength = 8;
+    private const string PhoneForbiddenMessage =
+        "Telefon raqami tizimga kirish uchun ishlatiladi — uni o'zgartirish uchun bo'limga to'liq ruxsat kerak";
     /// <summary><see cref="Teacher.InactivePeriods"/> ro'yxatining chegarasi (eng eskilari tushadi).</summary>
     private const int MaxInactivePeriods = 50;
     private const string WeakPasswordMessage = "Parol kamida 8 belgidan iborat bo'lsin";
@@ -158,7 +161,17 @@ public class TeachersController(AppDbContext db, AuditService audit, IConfigurat
         teacher.BirthDate = p.BirthDate;
         teacher.Address = p.Address;
         teacher.Gender = p.Gender;
+        var oldPhone = teacher.Phone;
         teacher.Phone = PhoneUtil.Normalize(p.Phone ?? "");
+        // Raqam = parolsiz kirish: uni o'zgartirish parol o'rnatish bilan BIR XIL darvoza (auth-sessions.md §7).
+        if (PhoneUtil.Key(oldPhone) != PhoneUtil.Key(teacher.Phone) && !AdminPermAttribute.HasFullAccess(User, "teachers.list"))
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = PhoneForbiddenMessage });
+        if (PhoneUtil.Key(oldPhone).Length >= 7 && PhoneUtil.Key(oldPhone) != PhoneUtil.Key(teacher.Phone))
+        {
+            // Raqam — kirish omili (auth-sessions.md §7): eski raqam chati uziladi va sessiyalar tugaydi.
+            await PhoneLogin.DetachOldNumberAsync(db, oldPhone, teacher.Id, null);
+            if (teacher.UserId is not null) await RefreshTokenService.RevokeAllForUserAsync(db, teacher.UserId);
+        }
         teacher.PhotoUrl = p.PhotoUrl;
         teacher.HomeroomClass = p.HomeroomClass;
         teacher.SubjectIds = p.SubjectIds ?? new();

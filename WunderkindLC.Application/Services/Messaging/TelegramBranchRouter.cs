@@ -35,7 +35,8 @@ public sealed class TelegramBranchRouter(
     /// <summary>Off = no key and no routes: a plain single-instance setup, nothing is tagged or forwarded.</summary>
     public bool Enabled => _ownKey.Length > 0 || _routes.Count > 0;
 
-    public async Task<Decision> RouteAsync(JsonElement upd, Func<long, CancellationToken, Task<bool>> linkedHere, CancellationToken ct)
+    public async Task<Decision> RouteAsync(JsonElement upd, Func<long, CancellationToken, Task<bool>> linkedHere, CancellationToken ct,
+        Func<string, CancellationToken, Task<bool>>? phoneHere = null)
     {
         var facts = TelegramBranchRouting.Read(upd);
         if (facts is null) return Here(upd);
@@ -48,6 +49,16 @@ public sealed class TelegramBranchRouter(
         }
 
         if (_routes.Count == 0 || await linkedHere(facts.ChatId, ct)) return Here(upd);
+
+        // A shared contact from a chat home does not know: the branch that has the NUMBER registers it (home first).
+        if (phoneHere is not null && upd.TryGetProperty("message", out var msg) && TelegramBotService.OwnContactPhone(msg) is { } raw
+            && PhoneLogin.FromContact(raw) is { Length: > 0 } phone)
+        {
+            if (await phoneHere(phone, ct)) return Here(upd);
+            foreach (var (_, url) in _routes)
+                if (await KnowsPhoneAsync(url, phone, ct))
+                    return await ForwardAsync(url, upd.GetRawText(), facts, ct);
+        }
 
         var owner = await FindOwnerAsync(facts.ChatId, ct);
         return owner is null ? Here(upd) : await ForwardAsync(owner, upd.GetRawText(), facts, ct);
@@ -97,6 +108,31 @@ public sealed class TelegramBranchRouter(
             || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
             logger.LogWarning(ex, "Filial javob bermadi (chat tekshiruvi)");
+            return false;
+        }
+    }
+
+    /// <summary>POST body, not a query string: a phone number must not land in request logs.</summary>
+    private async Task<bool> KnowsPhoneAsync(string baseUrl, string phone, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(KnowsTimeout);
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/api/internal/telegram/knows-phone")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { phone }), Encoding.UTF8, "application/json"),
+            };
+            req.Headers.Add(TelegramBranchRouting.SecretHeader, _secret);
+            using var res = await httpFactory.CreateClient(HttpClientName).SendAsync(req, timeout.Token);
+            if (!res.IsSuccessStatusCode) return false;
+            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(timeout.Token));
+            return doc.RootElement.TryGetProperty("found", out var found) && found.ValueKind == JsonValueKind.True;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException
+            || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            logger.LogWarning(ex, "Filial javob bermadi (raqam tekshiruvi)");
             return false;
         }
     }

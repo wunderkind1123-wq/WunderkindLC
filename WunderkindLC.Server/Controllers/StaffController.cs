@@ -5,6 +5,7 @@ using WunderkindLC.Infrastructure.Auth;
 using WunderkindLC.Infrastructure.Data;
 using WunderkindLC.Application.Dtos;
 using WunderkindLC.Application.Services;
+using WunderkindLC.Application.Services.Messaging;
 using WunderkindLC.Domain;
 
 namespace WunderkindLC.Server.Controllers;
@@ -36,6 +37,8 @@ namespace WunderkindLC.Server.Controllers;
 public class StaffController(AppDbContext db, AuditService audit) : ControllerBase
 {
     private const int MinPasswordLength = 8;
+    private const string PhoneForbiddenMessage =
+        "Telefon raqami tizimga kirish uchun ishlatiladi — uni o'zgartirish uchun bo'limga to'liq ruxsat kerak";
     private const string WeakPasswordMessage = "Parol kamida 8 belgidan iborat bo'lsin";
     /// <summary>Admin paneliga kiradigan akkaunt rollari — ro'yxat va rol almashtirish shular ustida ishlaydi.
     /// O'qituvchi/o'quvchi/ota-ona bu yerga umuman tushmaydi.</summary>
@@ -291,7 +294,17 @@ public class StaffController(AppDbContext db, AuditService audit) : ControllerBa
 
         user.FullName = req.FullName.Trim();
         user.Position = (req.Position ?? "").Trim();
+        var oldPhone = user.Phone;
         user.Phone = PhoneUtil.Normalize(req.Phone ?? "");
+        // Raqam = parolsiz kirish: uni o'zgartirish parol o'rnatish bilan BIR XIL darvoza (auth-sessions.md §7).
+        if (PhoneUtil.Key(oldPhone) != PhoneUtil.Key(user.Phone) && !AdminPermAttribute.HasFullAccess(User, "staff"))
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = PhoneForbiddenMessage });
+        if (PhoneUtil.Key(oldPhone).Length >= 7 && PhoneUtil.Key(oldPhone) != PhoneUtil.Key(user.Phone))
+        {
+            // Raqam — kirish omili (auth-sessions.md §7): eski raqam chati uziladi va sessiyalar tugaydi.
+            await PhoneLogin.DetachOldNumberAsync(db, oldPhone, null, user.Id);
+            await RefreshTokenService.RevokeAllForUserAsync(db, user.Id);
+        }
         if (!string.IsNullOrWhiteSpace(req.NewPassword))
         {
             if (req.NewPassword.Trim().Length < MinPasswordLength)

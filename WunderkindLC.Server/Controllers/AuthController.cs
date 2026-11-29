@@ -7,6 +7,7 @@ using WunderkindLC.Infrastructure.Auth;
 using WunderkindLC.Infrastructure.Data;
 using WunderkindLC.Application.Dtos;
 using WunderkindLC.Application.Services;
+using WunderkindLC.Application.Services.Messaging;
 using WunderkindLC.Domain;
 
 namespace WunderkindLC.Server.Controllers;
@@ -186,6 +187,75 @@ public class AuthController(
     }
 
     /// <summary>
+    /// PAROLSIZ KIRISH («📱 Panel» Mini App, 2026-11-29). Dalil — Telegram imzolagan <c>initData</c> (chat id) VA shu chat
+    /// botda o'z kontaktini yuborgani (<c>TelegramPhoneLogin</c>). Kim kira olishi joriy raqamlardan hisoblanadi
+    /// (<see cref="PhoneLogin"/>); superadmin HECH QACHON. Oddiy brauzerda initData yo'q — bu yo'l ishlamaydi.
+    /// Qoidalar: <c>.claude/rules/auth-sessions.md</c> §7.
+    /// </summary>
+    [HttpPost("telegram-login")]
+    [AllowAnonymous]
+    [EnableRateLimiting("login")]
+    public async Task<ActionResult<TelegramLoginResponse>> TelegramLogin(
+        TelegramLoginRequest req, [FromServices] TelegramService telegram)
+    {
+        var ct = HttpContext.RequestAborted;
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "?";
+        var none = new TelegramLoginResponse([]);
+        if (!telegram.IsConfigured) return none;
+        var tg = TelegramInitData.Validate(req.InitData, telegram.BotToken, out var reason);
+        if (tg is null)
+        {
+            logger.LogWarning("Telegram orqali kirish rad etildi: initData ({Reason}), IP={IP}", reason, ip);
+            return none;
+        }
+
+        var accounts = await PhoneLogin.ForChatAsync(db, tg.ChatId, ct);
+        if (accounts.Count == 0) return none;
+        var chosen = accounts.Count == 1 ? accounts[0] : accounts.FirstOrDefault(a => a.Key == req.AccountKey);
+        if (chosen is null)
+            return new TelegramLoginResponse(accounts.Select(a => new TelegramAccountDto(a.Key, a.Kind, a.Name)).ToList());
+
+        var user = await AccountOfAsync(chosen);
+        if (user is null || user.Role == Roles.SuperAdmin || await IsBlockedAsync(user)) return none;
+
+        var now = AppClock.Now.ToString("yyyy-MM-ddTHH:mm:ss");
+        if (string.IsNullOrEmpty(user.FirstLoginAt)) user.FirstLoginAt = now;
+        user.LastLoginAt = now;
+        user.InitialPassword = null; // har muvaffaqiyatli kirishda (auth-sessions.md §3.1)
+        await db.SaveChangesAsync(ct);
+
+        logger.LogInformation("Telegram orqali (telefon) login: userId={UserId}, IP={IP}", user.Id, ip);
+        var rt = await refreshTokens.IssueAsync(user.Id, ip: ip, ua: UserAgent(), ct: ct);
+        var token = jwt.CreateToken(user, rt.FamilyId);
+        IssueAuthCookies(token, rt.RawToken, rt.ExpiresUtc);
+        return new TelegramLoginResponse(
+            accounts.Select(a => new TelegramAccountDto(a.Key, a.Kind, a.Name)).ToList(),
+            token,
+            new UserDto(user.Id, user.FullName, user.Role, user.Email, user.AvatarUrl, await PermsFor(user)),
+            rt.RawToken);
+    }
+
+    /// <summary>The login account behind a phone match; a student or teacher without one gets it now.</summary>
+    private async Task<AppUser?> AccountOfAsync(PhoneLogin.Account a)
+    {
+        if (a.UserId is not null && await db.Users.FirstOrDefaultAsync(u => u.Id == a.UserId) is { } existing)
+            return existing;
+        if (a.Kind == PhoneLogin.KindStudent && await db.Students.FindAsync(a.Id) is { } student)
+        {
+            var created = AccountFactory.CreateAccountFor(db, Roles.Student, student.FullName);
+            student.UserId = created.Id;
+            return created;
+        }
+        if (a.Kind == PhoneLogin.KindTeacher && await db.Teachers.FindAsync(a.Id) is { } teacher)
+        {
+            var created = AccountFactory.CreateAccountFor(db, Roles.Teacher, teacher.FullName);
+            teacher.UserId = created.Id;
+            return created;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// ACCESS TOKENni yangilash (refresh oqimi). DUAL:
     /// <list type="bullet">
     /// <item><b>Web:</b> <c>rt</c> HttpOnly cookie'dan o'qiladi (body kerak emas). Muvaffaqiyatda
@@ -355,7 +425,14 @@ public class AuthController(
         }
 
         // Telefon — berilsa yangilaymiz (admin/xodim botda yangi lid xabarnomasini olishi uchun).
-        if (req.Phone is not null) user.Phone = PhoneUtil.Normalize(req.Phone);
+        if (req.Phone is not null)
+        {
+            var oldPhone = user.Phone;
+            user.Phone = PhoneUtil.Normalize(req.Phone);
+            // Raqam — kirish omili (auth-sessions.md §7): eski raqam chati uziladi.
+            if (PhoneUtil.Key(oldPhone) != PhoneUtil.Key(user.Phone))
+                await PhoneLogin.DetachOldNumberAsync(db, oldPhone, null, user.Id);
+        }
 
         await db.SaveChangesAsync();
         return new UserDto(user.Id, user.FullName, user.Role, user.Email, user.AvatarUrl, await PermsFor(user), user.Phone);

@@ -2590,6 +2590,19 @@ public partial class TelegramRegistration
 }
 
 /// <summary>
+/// Telegram chati O'Z telefon raqamini kontakt tugmasi bilan tasdiqlagan (parolsiz kirish, 2026-11-29). Faqat raqam
+/// saqlanadi — KIM kira olishi har safar bazadagi joriy raqamlardan hisoblanadi (<c>PhoneLogin</c>), shuning uchun
+/// profildagi raqam o'zgarsa kirish o'zi yopiladi. Bitta raqam — bitta chat (oxirgisi).
+/// </summary>
+public class TelegramPhoneLogin
+{
+    public long ChatId { get; set; }
+    /// <summary>To'liq raqam, faqat raqamlar: <c>998901234567</c>.</summary>
+    public string Phone { get; set; } = string.Empty;
+    public DateTime VerifiedAt { get; set; } = AppClock.Now;
+}
+
+/// <summary>
 /// Bot orqali so'ralgan bir martalik kirish kodi (parol o'rniga tezkor login). Bot "🔑 Yangi kod
 /// olish" tugmasi bosilganda shu chatga bog'langan har AppUser uchun yaratiladi (8 belgi, 60 soniya
 /// amal qiladi, bir marta ishlatiladi). CodeHash — kodning o'zi EMAS, SHA256 xeshi saqlanadi.
