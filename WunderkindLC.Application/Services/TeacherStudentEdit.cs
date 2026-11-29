@@ -26,13 +26,13 @@ public static class TeacherStudentEdit
     public sealed record Input(string? FullName, int? SchoolGrade);
 
     /// <summary>Xato matni (o'zbekcha, foydalanuvchiga ko'rsatiladi) yoki <c>null</c> — hammasi joyida.</summary>
-    public static string? Validate(Input p)
+    public static string? Validate(Input p, IReadOnlySet<int>? customGrades = null)
     {
         var name = CleanName(p.FullName);
         if (name.Length < 2) return "Ism-familiyani kiriting";
         if (name.Length > MaxNameLength) return $"Ism-familiya {MaxNameLength} belgidan oshmasin";
 
-        if (p.SchoolGrade is { } g && g != 0 && !SchoolGrades.IsValid(g))
+        if (p.SchoolGrade is { } g && g != 0 && !SchoolGrades.IsAllowed(g, customGrades))
             return "Sinf 1 dan 11 gacha yoki «Maktabni bitirgan» bo'lishi kerak";
 
         return null;

@@ -673,7 +673,12 @@ public partial class StudentsController(
 
     /// <summary><see cref="StudentPayload.SchoolGrade"/> qabul qilinadimi: <c>null</c> (tegilmaydi),
     /// <c>0</c> (tozalash) yoki <see cref="SchoolGrades.IsValid"/>.</summary>
-    private static bool SchoolGradeOk(int? grade) => grade is null or 0 || SchoolGrades.IsValid(grade.Value);
+    private static bool SchoolGradeOk(int? grade) => grade is null or 0 || SchoolGrades.IsStorable(grade.Value);
+
+    /// <summary>So'rovdagi sinf: 1..11, bitirgan yoki ro'yxatda BOR toifa.</summary>
+    private async Task<bool> SchoolGradeAllowedAsync(int? grade) =>
+        grade is null or 0 || SchoolGrades.IsValid(grade.Value)
+        || await db.SchoolGradeOptions.AnyAsync(o => o.Code == grade.Value);
 
     /// <summary>
     /// Maktab sinfini yozadi. Qiymat JORIY o'quv yiliga bog'lab saqlanadi — keyingi yillarda
@@ -702,7 +707,7 @@ public partial class StudentsController(
     [HttpPost]
     public async Task<ActionResult<Student>> Create(StudentPayload p)
     {
-        if (!SchoolGradeOk(p.SchoolGrade)) return BadRequest(new { message = SchoolGradeInvalid });
+        if (!await SchoolGradeAllowedAsync(p.SchoolGrade)) return BadRequest(new { message = SchoolGradeInvalid });
         // ⚠️ Nom bo'yicha qidiruvda ARXIVLANMAGAN guruh ustun: «Tugatish (sertifikat bilan)» yangi guruhga
         // eski nomni beradi, ya'ni bir xil nomli arxiv guruh ham bo'ladi — o'quvchi o'shanga tushib qolardi.
         var cls = await db.Classes.Where(c => c.Name == p.ClassName).OrderBy(c => c.IsArchived).FirstOrDefaultAsync();
@@ -893,7 +898,7 @@ public partial class StudentsController(
     {
         var student = await db.Students.FindAsync(id);
         if (student is null) return NotFound();
-        if (!SchoolGradeOk(p.SchoolGrade)) return BadRequest(new { message = SchoolGradeInvalid });
+        if (!await SchoolGradeAllowedAsync(p.SchoolGrade)) return BadRequest(new { message = SchoolGradeInvalid });
 
         var beforeProfile = AuditService.StudentProfileSnapshot(student);
         // Telegram ulanishlari — raqamlar o'zgarsa eskirganlari uziladi (pastda, saqlashdan oldin).

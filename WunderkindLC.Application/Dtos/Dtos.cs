@@ -851,7 +851,9 @@ public record LeadCreateRequest(
     string? Source = null, string? InterestSubject = null,
     Dictionary<string, List<string>>? Answers = null,
     /// <summary>true — Call Center sahifasidan (qo'ng'iroq qilgan odam); false — «Buyurtmalar»dan (markazga kelgan).</summary>
-    bool CallCenter = false);
+    bool CallCenter = false,
+    /// <summary>Sinf/toifa (ixtiyoriy): <c>null</c>/0 — kiritilmagan.</summary>
+    int? SchoolGrade = null);
 /// <summary>Lid (bo'lajak o'quvchi) tahrirlash so'rovi.
 /// TELEFON VALIDATSIYA (PhoneUtil.Normalize orqali standartlashtirilib saqlanadi):
 /// - <paramref name="Phone"/> — lidning o'z raqami (ixtiyoriy, max 32 belgi); format: +998-XX-XXX-XX-XX
@@ -864,7 +866,9 @@ public record LeadUpdateRequest(
     string? Phone, string? FatherFullName, string? FatherPhone,
     string? MotherFullName, string? MotherPhone, string? Note,
     string? Source = null, string? InterestSubject = null,
-    Dictionary<string, List<string>>? Answers = null);
+    Dictionary<string, List<string>>? Answers = null,
+    /// <summary><c>null</c> — tegilmaydi, 0 — tozalash.</summary>
+    int? SchoolGrade = null);
 public record LeadStageRequest(string Stage);
 
 /// <summary>O'quvchi profilidagi izoh (tarix). CanDelete/CanEdit — joriy foydalanuvchi o'chira/tahrirlay
@@ -946,7 +950,8 @@ public record LeadWithAttendanceDto(
     /// <summary>«Markazga keldi» vaqti (Call Center'dan o'tgan bo'lsa).</summary>
     string? ArrivedAt = null,
     /// <summary>SHAXSIY kontakt (Call Center «Import», `Lead.IsPrivate`) — kartada «Shaxsiy» belgisi.</summary>
-    bool IsPrivate = false);
+    bool IsPrivate = false,
+    int? SchoolGradeNow = null);
 
 /// <summary>Call Center «Import» natijasi (<c>POST api/admin/leads/import</c>).</summary>
 /// <param name="Created">Yangi ochilgan shaxsiy lidlar soni.</param>

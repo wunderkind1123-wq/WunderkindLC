@@ -1357,6 +1357,12 @@ public class Lead
     public string BirthDate { get; set; } = string.Empty;
     /// <summary>O'quvchining o'z telefon raqami.</summary>
     public string Phone { get; set; } = string.Empty;
+    /// <summary>Maktab sinfi yoki toifa (ixtiyoriy) — <see cref="Student.SchoolGrade"/> bilan bir xil juftlik.</summary>
+    public int? SchoolGrade { get; set; }
+    public int? SchoolGradeYear { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public int? SchoolGradeNow => SchoolGrades.Current(SchoolGrade, SchoolGradeYear, AppClock.Today);
+
     /// <summary>
     /// TELEFON KALITI — <see cref="Phone"/> ning oxirgi 9 raqami (mamlakat kodisiz mahalliy qism,
     /// <c>PhoneUtil.Key</c>). FAQAT qidiruv uchun, ko'rsatilmaydi.
@@ -2587,6 +2593,16 @@ public partial class TelegramRegistration
     /// <summary>Ulashilgan telefon raqami (faqat raqamlar — normallashtirilgan).</summary>
     public string Phone { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = AppClock.Now;
+}
+
+/// <summary>Sinf ro'yxatiga markaz qo'shgan toifa ("Maktabgacha", "Talaba"). <c>Code</c> o'quvchi va lidda
+/// saqlanadi va o'zgarmaydi; nomini o'zgartirish hamma joyda ko'rinadi.</summary>
+public class SchoolGradeOption
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public int Code { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Order { get; set; }
 }
 
 /// <summary>

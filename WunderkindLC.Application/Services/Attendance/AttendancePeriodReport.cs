@@ -48,12 +48,8 @@ public static class AttendancePeriodReport
 
     public static bool IsDrop(int? delta) => delta is int d && d <= -DropPp;
 
-    public static string GradeLabel(int? grade) => grade switch
-    {
-        null => "Sinf kiritilmagan",
-        SchoolGrades.Graduated => "Maktabni bitirgan",
-        _ => $"{grade}-sinf",
-    };
+    public static string GradeLabel(int? grade, IReadOnlyDictionary<int, string>? custom = null) =>
+        grade is int g ? SchoolGrades.Label(g, custom) : "Sinf kiritilmagan";
 
     public static async Task<AttendancePeriodDto> BuildAsync(
         IAppDbContext db, DateOnly from, DateOnly to, string? groupId, string? teacherId, DateOnly today,
@@ -122,6 +118,7 @@ public static class AttendancePeriodReport
             .ToDictionary(g => g.Key, g => (Stat: Sum(g.Select(x => x.Value)), Groups: g.Select(x => x.Key.GroupId).ToList()));
         var groupName = groups.ToDictionary(g => g.Id, g => g.Name, StringComparer.Ordinal);
 
+        var gradeNames = await SchoolGradeCatalog.NamesAsync(db, ct);
         var grades = byStudent
             .Where(kv => kv.Value.Stat.Held > 0)
             .GroupBy(kv =>
@@ -129,7 +126,7 @@ public static class AttendancePeriodReport
                 var s = students[kv.Key];
                 return SchoolGrades.Current(s.SchoolGrade, s.SchoolGradeYear, today);
             })
-            .Select(g => new AttendanceGradeStatDto(g.Key, GradeLabel(g.Key), g.Count(), Counts(Sum(g.Select(x => x.Value.Stat)))))
+            .Select(g => new AttendanceGradeStatDto(g.Key, GradeLabel(g.Key, gradeNames), g.Count(), Counts(Sum(g.Select(x => x.Value.Stat)))))
             .OrderBy(g => g.Grade ?? int.MaxValue)
             .ToList();
 

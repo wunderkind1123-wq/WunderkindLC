@@ -1,3 +1,4 @@
+import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
 import { useMemo, useRef, useState } from 'react'
 import { Pencil, Search, Users } from 'lucide-react'
 import {
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { useAsync } from '@/hooks/useAsync'
 import { formatPhone } from '@/lib/numberFormat'
-import { SCHOOL_GRADE_OPTIONS, schoolGradeLabel } from '@/lib/schoolGrades'
+import { schoolGradeLabel } from '@/lib/schoolGrades'
 import { toast } from '@/lib/toast'
 import { apiErrorMessage, cn } from '@/lib/utils'
 
@@ -42,6 +43,7 @@ const field =
 const label = 'mb-1 block text-[12.5px] font-semibold text-mute'
 
 export function TeacherGroupStudentsTab({ groupId }: { groupId: string }) {
+  useSchoolGradeOptions() // toifa nomlari ro'yxatda ko'rinsin
   const { data, loading, error } = useAsync(
     () =>
       getTeacherGroupStudents(groupId).catch((e: unknown) => {
@@ -175,6 +177,7 @@ function EditStudentModal({
   onSaved: (row: TeacherGroupStudent) => void
 }) {
   const [fullName, setFullName] = useState(student.fullName)
+  const gradeOptions = useSchoolGradeOptions()
   const [grade, setGrade] = useState(student.schoolGradeNow ?? 0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -251,7 +254,7 @@ function EditStudentModal({
             onChange={(e) => setGrade(e.target.value ? Number(e.target.value) : 0)}
           >
             <option value="">— kiritilmagan —</option>
-            {SCHOOL_GRADE_OPTIONS.map((o) => (
+            {gradeOptions.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>

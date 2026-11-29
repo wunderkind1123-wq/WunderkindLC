@@ -6483,6 +6483,12 @@ namespace WunderkindLC.Infrastructure.Migrations
                     b.Property<int>("RepeatCount")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("SchoolGrade")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SchoolGradeYear")
+                        .HasColumnType("integer");
+
                     b.Property<string>("SchoolId")
                         .IsRequired()
                         .HasColumnType("text");
@@ -8358,6 +8364,29 @@ namespace WunderkindLC.Infrastructure.Migrations
                     b.HasIndex("DistrictId", "Order");
 
                     b.ToTable("Schools");
+                });
+
+            modelBuilder.Entity("WunderkindLC.Domain.SchoolGradeOption", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Code")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("SchoolGradeOptions");
                 });
 
             modelBuilder.Entity("WunderkindLC.Domain.SeedMarker", b =>

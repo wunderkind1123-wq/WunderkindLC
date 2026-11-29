@@ -110,6 +110,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ActionReason> ActionReasons => Set<ActionReason>();
     public DbSet<MembershipReasonLog> MembershipReasonLogs => Set<MembershipReasonLog>();
     public DbSet<LeadSource> LeadSources => Set<LeadSource>();
+    public DbSet<SchoolGradeOption> SchoolGradeOptions => Set<SchoolGradeOption>();
 
     // Arxiv — o'chirilgan entity'larning JSON suratlari (ko'rish/tiklash uchun)
     public DbSet<ArchivedRecord> ArchivedRecords => Set<ArchivedRecord>();
@@ -719,6 +720,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         // Kod bo'yicha qidiruv (login) va cooldown/eskilarini bekor qilish (chat/user) tez ishlashi uchun.
         b.Entity<LoginOtpCode>().HasIndex(c => c.CodeHash).IsUnique();
         b.Entity<LoginOtpCode>().HasIndex(c => c.ChatId);
+        b.Entity<SchoolGradeOption>().HasIndex(o => o.Code).IsUnique();
         b.Entity<TelegramPhoneLogin>().HasKey(p => p.ChatId);
         b.Entity<TelegramPhoneLogin>().Property(p => p.ChatId).ValueGeneratedNever();
         b.Entity<TelegramPhoneLogin>().HasIndex(p => p.Phone);

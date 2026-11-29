@@ -21,8 +21,9 @@ public static class GradeRepricing
         if (changes.Count == 0) return 0;
 
         var today = AppClock.Today;
-        var gradeText = $"{Label(SchoolGrades.Current(oldGrade, oldGradeYear, today))} → "
-                        + Label(SchoolGrades.Current(s.SchoolGrade, s.SchoolGradeYear, today));
+        var names = await SchoolGradeCatalog.NamesAsync(db);
+        var gradeText = $"{Label(SchoolGrades.Current(oldGrade, oldGradeYear, today), names)} → "
+                        + Label(SchoolGrades.Current(s.SchoolGrade, s.SchoolGradeYear, today), names);
         foreach (var c in changes)
             audit.Record(AuditService.EntityStudentDiscount, s.Id, "update",
                 $"Oylik sinfga qarab qayta hisoblandi ({gradeText}): {c.GroupName}, {c.Month} — "
@@ -31,10 +32,10 @@ public static class GradeRepricing
         return changes.Count;
     }
 
-    private static string Label(int? grade) => grade switch
+    private static string Label(int? grade, IReadOnlyDictionary<int, string> names) => grade switch
     {
         null => "sinfsiz",
         SchoolGrades.Graduated => "bitirgan",
-        _ => $"{grade}-sinf",
+        int x => SchoolGrades.Label(x, names),
     };
 }

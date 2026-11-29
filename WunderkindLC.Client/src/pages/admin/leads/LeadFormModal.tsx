@@ -1,3 +1,4 @@
+import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
 import { Children, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Lead } from '@/types'
@@ -49,6 +50,7 @@ export function LeadFormModal({ open, onClose, onSubmit, initial }: Props) {
     form, update, sourceOptions, courseOptions, fields, answers,
     setAnswer, toggleAnswer, show, req, validate, saving, setSaving, error, setError,
   } = useLeadEntryForm(open, initial)
+  const gradeOptions = useSchoolGradeOptions()
   /** Shu raqamli MAVJUD lid(lar) — server 409 qaytarsa (CRM-6). «Baribir yaratish» — `force`. */
   const [duplicates, setDuplicates] = useState<DuplicateLead[] | null>(null)
 
@@ -161,6 +163,21 @@ export function LeadFormModal({ open, onClose, onSubmit, initial }: Props) {
             />
           )}
         </Pair>
+        {show('schoolGrade') && (
+          <Select
+            label="Sinf"
+            required={req('schoolGrade')}
+            value={form.schoolGrade ? String(form.schoolGrade) : ''}
+            onChange={(e) => update('schoolGrade', Number(e.target.value))}
+          >
+            <option value="">— tanlanmagan —</option>
+            {gradeOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        )}
         {show('phone') && (
           <PhoneInput
             label="O'z telefon raqami"

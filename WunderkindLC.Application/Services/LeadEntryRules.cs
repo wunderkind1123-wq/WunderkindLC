@@ -53,6 +53,7 @@ public static class LeadEntryRules
     public const string KeySource = "source";
     public const string KeyInterestSubject = "interestSubject";
     public const string KeyNote = "note";
+    public const string KeySchoolGrade = "schoolGrade";
 
     /// <param name="Key">Kalit (<see cref="Lead"/> maydoni).</param>
     /// <param name="Label">Formadagi standart yorlig'i.</param>
@@ -74,6 +75,7 @@ public static class LeadEntryRules
         new(KeyFullName, "F.I.SH", Locked: true),
         new(KeyGender, "Jinsi"),
         new(KeyBirthDate, "Tug'ilgan kun"),
+        new(KeySchoolGrade, "Sinf"),
         new(KeyPhone, "O'z telefon raqami"),
         new(KeyFatherFullName, "Otasi F.I.SH"),
         new(KeyFatherPhone, "Otasi raqami"),
@@ -161,6 +163,7 @@ public static class LeadEntryRules
         KeyFullName => lead.FullName,
         KeyGender => lead.Gender,
         KeyBirthDate => lead.BirthDate,
+        KeySchoolGrade => lead.SchoolGrade?.ToString() ?? "",
         KeyPhone => lead.Phone,
         KeyFatherFullName => lead.FatherFullName,
         KeyFatherPhone => lead.FatherPhone,

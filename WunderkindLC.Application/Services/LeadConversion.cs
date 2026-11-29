@@ -109,6 +109,8 @@ public static class LeadConversion
             FullName = (lead.FullName ?? "").Trim(),
             // Lid jinsi o'quvchiga KO'CHIRILMAYDI — o'quvchida jins yo'q (2026-10-15).
             BirthDate = lead.BirthDate ?? "",
+            SchoolGrade = lead.SchoolGrade,
+            SchoolGradeYear = lead.SchoolGradeYear,
             Phone = PhoneUtil.Normalize(lead.Phone ?? ""),
             FatherFullName = fatherFull,
             FatherPhone = fatherPhone,

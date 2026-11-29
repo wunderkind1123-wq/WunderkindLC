@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+﻿import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { usePersistentState } from '@/hooks/usePersistentState'
 import { StudentViewModal } from './StudentViewModal'
@@ -133,6 +134,7 @@ function dedupeCallOptions(options: CallOption[]): CallOption[] {
 }
 
 export function StudentsPage() {
+  const gradeOptions = useSchoolGradeOptions()
   const { user } = useAuth()
   const { can } = usePerm()
   const navigate = useNavigate()
@@ -330,7 +332,9 @@ export function StudentsPage() {
     return { all: students.length, linked: count('linked'), none: count('none') }
   }, [students])
   // Sinflar kesimi — Holat filtridagi kabi JORIY ro'yxat (faol/arxiv tabi) bo'yicha sanaladi.
-  const gradeCounts = useMemo(() => schoolGradeDistribution(source.map((s) => s.schoolGradeNow)), [source])
+  // `gradeOptions` — markaz toifalari yuklangach qayta sanaladi.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const gradeCounts = useMemo(() => schoolGradeDistribution(source.map((s) => s.schoolGradeNow)), [source, gradeOptions])
 
   /**
    * Holat filtri variantlaridagi sonlar — BOSHQA filtrlarga bog'liq emas (qidiruv/guruh

@@ -88,7 +88,7 @@ public partial class TeacherPortalController
             return NotFound(new { message = "O'quvchi bu guruhda topilmadi" });
 
         var input = new TeacherStudentEdit.Input(req.FullName, req.SchoolGrade);
-        var error = TeacherStudentEdit.Validate(input);
+        var error = TeacherStudentEdit.Validate(input, await SchoolGradeCatalog.CodesAsync(db));
         if (error is not null) return BadRequest(new { message = error });
 
         var before = AuditService.StudentProfileSnapshot(student);

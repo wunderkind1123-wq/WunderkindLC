@@ -76,3 +76,14 @@ ogohlantirish bilan (ismdoshlar jimgina birlashmasin). Arxivdagi o'quvchi bilan 
 «Mavjud o'quvchi» va ogohlantirishlar jadvali.
 
 Klient yordamchilari — `lib/schoolGrades.ts` (faqat yorliq/filtr/sanoq; sinfni QAYTA hisoblamaydi).
+
+## 5. MARKAZ TOIFALARI va LID SINFI (2026-11-29)
+
+- 1..11 va 12 o'zgarmas. Markaz qo'shganlari — `SchoolGradeOption` (kod ≥ `SchoolGrades.CustomMin` = 101): yildan yilga
+  O'ZGARMAYDI, sinf narxi oraliqlariga kirmaydi. Boshqaruv — «Sabablar» → «Sinflar» (`settings.reasons`), API
+  `api/admin/school-grades`; ishlatilgan toifa o'chirilmaydi.
+- Yorliq — `SchoolGrades.Label(grade, names)` (server), `schoolGradeLabel` + `useSchoolGradeOptions` (klient). Sinfni
+  `>= 12` deb «bitirgan»ga tenglamang — toifa kodlari ham katta.
+- Lid: `Lead.SchoolGrade/SchoolGradeYear` (ixtiyoriy, «Lid kiritish formasi» kaliti `schoolGrade`); aylantirishda YANGI
+  o'quvchiga ko'chadi (mavjud o'quvchiga bog'lashda tegilmaydi).
+- MCP `school grades` hisobotida toifalar bitta «Boshqa toifalar» qatori; Excel importi toifalarni qabul qilmaydi.

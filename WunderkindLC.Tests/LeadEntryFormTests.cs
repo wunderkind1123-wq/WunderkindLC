@@ -361,7 +361,7 @@ public class LeadEntryFormTests
             FullName = "a", Gender = "male", BirthDate = "2000-01-01", Phone = "998901234567",
             FatherFullName = "b", FatherPhone = "998901234568",
             MotherFullName = "c", MotherPhone = "998901234569",
-            Source = "Instagram", InterestSubject = "IELTS", Note = "izoh",
+            Source = "Instagram", InterestSubject = "IELTS", Note = "izoh", SchoolGrade = 7,
         };
         foreach (var def in LeadEntryRules.Standard)
             Assert.False(string.IsNullOrWhiteSpace(LeadEntryRules.ValueOf(def.Key, lead)),

@@ -163,6 +163,7 @@ public static class BackupService
         await Add("leadStages", db.LeadStages);
         await Add("leadEvents", db.LeadEvents);
         await Add("leadSources", db.LeadSources);
+        await Add("schoolGradeOptions", db.SchoolGradeOptions);
         await Add("leadForms", db.LeadForms);
         await Add("leadFormFields", db.LeadFormFields);
         await Add("leadFormSubmissions", db.LeadFormSubmissions);

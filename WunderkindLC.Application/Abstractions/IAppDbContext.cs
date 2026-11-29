@@ -148,6 +148,7 @@ public partial interface IAppDbContext
     /// <summary>A'zolik amalidagi (chiqarish/almashtirish/muzlatish/yopish) tanlangan SABAB — «Ketish sabablari» hisoboti uchun.</summary>
     DbSet<MembershipReasonLog> MembershipReasonLogs { get; }
     DbSet<LeadSource> LeadSources { get; }
+    DbSet<SchoolGradeOption> SchoolGradeOptions { get; }
 
     // Arxiv — o'chirilgan entity'larning JSON suratlari (ko'rish/tiklash uchun)
     DbSet<ArchivedRecord> ArchivedRecords { get; }

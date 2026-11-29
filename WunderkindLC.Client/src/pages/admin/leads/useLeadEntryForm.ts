@@ -25,6 +25,7 @@ export const emptyLeadForm: LeadFormValues = {
   fullName: '',
   gender: 'male',
   birthDate: '',
+  schoolGrade: 0,
   phone: '',
   fatherFullName: '',
   fatherPhone: '',
@@ -40,6 +41,7 @@ export const standardLabels: Record<string, string> = {
   fullName: 'F.I.SH',
   gender: 'Jinsi',
   birthDate: "Tug'ilgan kun",
+  schoolGrade: 'Sinf',
   phone: "O'z telefon raqami",
   fatherFullName: 'Otasi F.I.SH',
   fatherPhone: 'Otasi raqami',
@@ -66,6 +68,7 @@ function valuesOf(initial: Lead): LeadFormValues {
     fullName: initial.fullName,
     gender: initial.gender,
     birthDate: initial.birthDate,
+    schoolGrade: initial.schoolGradeNow ?? 0,
     phone: initial.phone,
     fatherFullName: initial.fatherFullName,
     fatherPhone: initial.fatherPhone,
@@ -196,7 +199,8 @@ export function useLeadEntryForm(open: boolean, initial: Lead | null | undefined
   const validate = (): string | null => {
     for (const key of Object.keys(standardLabels)) {
       if (!show(key) || !req(key)) continue
-      if (!String(form[key as keyof LeadFormValues] ?? '').trim())
+      // `|| ''` — sinfda 0 «tanlanmagan» degani.
+      if (!String(form[key as keyof LeadFormValues] || '').trim())
         return `«${standardLabels[key]}» to'ldirilmagan.`
     }
     for (const f of fields) {

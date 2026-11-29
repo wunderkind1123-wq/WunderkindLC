@@ -276,15 +276,18 @@ public sealed class AnalyticsTools(McpToolContext t)
         var today = McpToolContext.Today;
         var counts = new Dictionary<int, int>();
         var notSet = 0;
+        var other = 0;   // markaz qo'shgan toifalar — bitta qatorda
         foreach (var p in pairs)
         {
             var now = SchoolGrades.Current(p.SchoolGrade, p.SchoolGradeYear, today);
             if (now is { } gr && SchoolGrades.IsValid(gr)) counts[gr] = counts.GetValueOrDefault(gr) + p.Count;
+            else if (now is { } c && SchoolGrades.IsCustom(c)) other += p.Count;
             else notSet += p.Count;
         }
 
         var rows = Enumerable.Range(SchoolGrades.Min, SchoolGrades.Graduated)
             .Select(g => new { grade = (int?)g, label = GradeLabel(g), count = counts.GetValueOrDefault(g) })
+            .Concat(other > 0 ? new[] { new { grade = (int?)null, label = "Boshqa toifalar", count = other } } : [])
             .Append(new { grade = (int?)null, label = "Sinfi kiritilmagan", count = notSet })
             .ToList();
         var total = rows.Sum(r => r.count);

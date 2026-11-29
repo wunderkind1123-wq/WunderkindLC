@@ -34,16 +34,15 @@ public static class RatingSections
         return v.Count == 0 ? null : Math.Round(v.Average(), 1);
     }
 
-    public static string GradeLabel(int? grade) =>
-        grade is null ? "Sinf ko'rsatilmagan"
-        : grade >= SchoolGrades.Graduated ? "Maktabni bitirgan"
-        : $"{grade}-sinf";
+    public static string GradeLabel(int? grade, IReadOnlyDictionary<int, string>? custom = null) =>
+        grade is int g ? SchoolGrades.Label(g, custom) : "Sinf ko'rsatilmagan";
 
     /// <summary>Sof yig'ish: reyting natijasi + (o'quvchi, guruh) davomati + o'quvchi → joriy sinf.</summary>
     public static (List<RatingSectionRowDto> Groups, List<RatingSectionRowDto> Grades) Build(
         RatingResult r,
         IReadOnlyDictionary<(string StudentId, string GroupId), MembershipAttendance.Stat> attendance,
-        IReadOnlyDictionary<string, int?> gradeOf)
+        IReadOnlyDictionary<string, int?> gradeOf,
+        IReadOnlyDictionary<int, string>? gradeNames = null)
     {
         var attByGroup = attendance.GroupBy(kv => kv.Key.GroupId, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Aggregate(MembershipAttendance.Stat.Empty, (a, kv) => a.Plus(kv.Value)),
@@ -74,7 +73,7 @@ public static class RatingSections
                 var att = g.Select(c => attByStudent.GetValueOrDefault(c.StudentId) ?? MembershipAttendance.Stat.Empty)
                     .Aggregate(MembershipAttendance.Stat.Empty, (a, s) => a.Plus(s));
                 return new RatingSectionRowDto(
-                    g.Key?.ToString() ?? NoGradeKey, GradeLabel(g.Key), null, null, g.Count(),
+                    g.Key?.ToString() ?? NoGradeKey, GradeLabel(g.Key, gradeNames), null, null, g.Count(),
                     Avg(g.Select(c => c.Score)), Avg(g.Select(c => c.TestAvg)),
                     // Markazda ball % yo'q (guruh eng yaxshisiga nisbatan) — sinf qatorida o'quvchining guruh ball %lari o'rtachasi.
                     Avg(g.SelectMany(c => r.RowsByStudent[c.StudentId]).Select(x => x.BallNorm)),
@@ -99,7 +98,7 @@ public static class RatingSections
         var gradeOf = (await db.Students.AsNoTracking().Where(s => ids.Contains(s.Id))
                 .Select(s => new { s.Id, s.SchoolGrade, s.SchoolGradeYear }).ToListAsync(ct))
             .ToDictionary(s => s.Id, s => SchoolGrades.Current(s.SchoolGrade, s.SchoolGradeYear, today), StringComparer.Ordinal);
-        var (groups, grades) = Build(r, attendance, gradeOf);
+        var (groups, grades) = Build(r, attendance, gradeOf, await SchoolGradeCatalog.NamesAsync(db, ct));
         return new RatingSectionsDto(new RatingPeriodDto(p.Kind, p.Key, p.Label, p.From, p.To), groups, grades, r.HomeworkWeight);
     }
 }
