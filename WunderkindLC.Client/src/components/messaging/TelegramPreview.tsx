@@ -22,6 +22,7 @@ export function TelegramPreview({
   mode,
   attachment,
   ackButton,
+  linkButton,
   loading,
   emptyHint = "Matn yozing — ko'rinish shu yerda chiqadi",
 }: {
@@ -29,16 +30,24 @@ export function TelegramPreview({
   mode: 'text' | 'caption' | 'separate'
   attachment?: PreviewAttachment | null
   ackButton?: boolean
+  /** Havolali tugma matni — «Qabul qildim» ustida chiziladi. */
+  linkButton?: string
   loading?: boolean
   emptyHint?: string
 }) {
   const hasText = html.trim().length > 0
   const separate = !!attachment && mode === 'separate'
-  const button = ackButton ? (
-    <div className="mt-1 rounded-lg bg-white/70 py-1.5 text-center text-[13px] font-medium text-sky-700 shadow-sm">
-      ✅ Qabul qildim
-    </div>
-  ) : null
+  const labels = [linkButton?.trim() ? `${linkButton.trim()} ↗` : '', ackButton ? '✅ Qabul qildim' : ''].filter(Boolean)
+  const button = labels.length
+    ? labels.map((label) => (
+        <div
+          key={label}
+          className="mt-1 break-words rounded-lg bg-white/70 px-2 py-1.5 text-center text-[13px] font-medium text-sky-700 shadow-sm"
+        >
+          {label}
+        </div>
+      ))
+    : null
 
   return (
     <div className="relative rounded-2xl bg-[#d9e6f2] p-3" style={{ minHeight: 140 }}>

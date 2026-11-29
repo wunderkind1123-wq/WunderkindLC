@@ -76,9 +76,13 @@ public class AutoMessagesController(AppDbContext db, AuditService audit) : Contr
         if (error is not null) return BadRequest(new { message = error });
 
         var wasEnabled = rule.Enabled;
+        var oldButton = (rule.ButtonText, rule.ButtonUrl);
         Apply(rule, req, info!);
         audit.Record(EntityType, rule.Id, "update",
             $"Avto-xabar qoidasi tahrirlandi: {Describe(rule)}"
+            + (oldButton == (rule.ButtonText, rule.ButtonUrl) ? ""
+                : rule.ButtonUrl.Length == 0 ? " — tugma olib tashlandi"
+                : $" — tugma: «{rule.ButtonText}» → {rule.ButtonUrl}")
             + (wasEnabled == rule.Enabled ? "" : rule.Enabled ? " (yoqildi)" : " (o'chirildi)"));
         await db.SaveChangesAsync();
         return ToDto(rule, await AttachmentAsync(rule.AttachmentId));
@@ -155,6 +159,8 @@ public class AutoMessagesController(AppDbContext db, AuditService audit) : Contr
         rule.SendSms = false;   // legacy (SMS removed 2026-10)
         rule.AckButton = req.AckButton;
         rule.AttachmentId = string.IsNullOrWhiteSpace(req.AttachmentId) ? null : req.AttachmentId;
+        if (req.ButtonText is not null || req.ButtonUrl is not null)
+            (rule.ButtonText, rule.ButtonUrl, _) = MessageLinkButton.Normalize(req.ButtonText, req.ButtonUrl);
         rule.Audience = info.Audiences.Contains(req.Audience) ? req.Audience : info.DefaultAudience;
         rule.Template = (req.Template ?? "").Trim();
         // Manfiy = darsdan OLDIN (uchrashuv talabi: «darsdan 1–1,5 soat oldin davomat olishni unutmang»).
@@ -215,6 +221,9 @@ public class AutoMessagesController(AppDbContext db, AuditService audit) : Contr
             if (!AutoMessageSchedule.TryParseTime(req.ScheduleTime, out _)) return "Vaqt formati noto'g'ri (HH:mm)";
         }
 
+        var buttonError = MessageLinkButton.Normalize(req.ButtonText, req.ButtonUrl).Error;
+        if (buttonError is not null) return buttonError;
+
         // Template: Telegram HTML formatting + known tokens only.
         var templateErrors = CampaignService.TemplateErrors(req.Template);
         if (templateErrors.Count > 0) return string.Join("; ", templateErrors);
@@ -236,7 +245,7 @@ public class AutoMessagesController(AppDbContext db, AuditService audit) : Contr
             r.OffsetMinutes, r.SendScope, r.ScheduleType, r.ScheduleTime, r.ScheduleDayOfMonth,
             r.CreatedAt.ToString("o"), r.AckButton, r.AttachmentId,
             a is null ? null : new MessageAttachmentDto(a.Id, a.Kind, a.FileName, a.SizeBytes, a.ContentType),
-            AutoMessageSchedule.DaysOf(r).ToArray());
+            AutoMessageSchedule.DaysOf(r).ToArray(), r.ButtonText, r.ButtonUrl);
 
     private Task<MessageAttachment?> AttachmentAsync(string? id) =>
         id is null ? Task.FromResult<MessageAttachment?>(null)

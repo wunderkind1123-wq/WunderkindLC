@@ -176,7 +176,7 @@ public class MessagingFlowTests
     [Fact]
     public void Ack_tugmasi_mack_prefiksi()
     {
-        var json = System.Text.Json.JsonSerializer.Serialize(MessageAckService.Keyboard("abc"));
+        var json = System.Text.Json.JsonSerializer.Serialize(MessageAckService.Keyboard(new MessageDelivery { Id = "abc" }, ack: true));
         Assert.Contains("\"callback_data\":\"mack:abc\"", json);
         Assert.Contains("Qabul qildim", System.Text.RegularExpressions.Regex.Unescape(json));
     }

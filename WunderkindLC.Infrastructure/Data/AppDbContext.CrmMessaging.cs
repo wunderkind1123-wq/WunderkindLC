@@ -60,6 +60,10 @@ public partial class AppDbContext
 
         // --- AutoMessageRule ---
         b.Entity<AutoMessageRule>().Property(x => x.AttachmentId).HasMaxLength(36);
+        b.Entity<AutoMessageRule>().Property(x => x.ButtonText).HasMaxLength(64).HasDefaultValue("");
+        b.Entity<AutoMessageRule>().Property(x => x.ButtonUrl).HasMaxLength(1000).HasDefaultValue("");
+        d.Property(x => x.ButtonText).HasMaxLength(64).HasDefaultValue("");
+        d.Property(x => x.ButtonUrl).HasMaxLength(1000).HasDefaultValue("");
 
         // --- Achievements ---
         var s = b.Entity<StudentAchievement>();

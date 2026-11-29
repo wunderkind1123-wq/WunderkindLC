@@ -59,14 +59,19 @@ public static class MessageAckService
     public const string ToastNotFound = "Xabar topilmadi yoki eskirgan";
     public const string ToastOk = "✅ Qabul qilindi. Rahmat!";
 
-    /// <summary>Inline keyboard with the button.</summary>
-    public static object Keyboard(string deliveryId) => new
+    /// <summary>
+    /// Inline keyboard of a delivery: the URL button of the rule (if any) and, under it, «✅ Qabul qildim»
+    /// (only when <paramref name="ack"/>). <c>null</c> = no keyboard.
+    /// </summary>
+    public static object? Keyboard(MessageDelivery d, bool ack)
     {
-        inline_keyboard = new object[][]
-        {
-            new object[] { new { text = ButtonText, callback_data = TelegramBranchRouting.TagOwn(CallbackPrefix + deliveryId) } },
-        },
-    };
+        var rows = new List<object[]>();
+        if (MessageLinkButton.Has(d.ButtonText, d.ButtonUrl))
+            rows.Add([new { text = d.ButtonText, url = d.ButtonUrl }]);
+        if (ack)
+            rows.Add([new { text = ButtonText, callback_data = TelegramBranchRouting.TagOwn(CallbackPrefix + d.Id) }]);
+        return rows.Count == 0 ? null : new { inline_keyboard = rows.ToArray() };
+    }
 
     public static async Task<AckOutcome> HandleAsync(
         IAppDbContext db, ITelegramSender sender, long chatId, string callbackId, string deliveryId,
@@ -94,7 +99,8 @@ public static class MessageAckService
         await db.SaveChangesAsync(ct);
         if (d.TelegramMessageId is long mid)
         {
-            try { await sender.EditMessageReplyMarkupAsync(chatId, mid, null, ct); }
+            // Faqat «Qabul qildim» olib tashlanadi — havolali tugma xabarda QOLADI.
+            try { await sender.EditMessageReplyMarkupAsync(chatId, mid, Keyboard(d, ack: false), ct); }
             catch (Exception) { /* the ack is stored; a button left on screen is harmless */ }
         }
         await Answer(ToastOk);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
-import { AlertTriangle, Bell, CheckCircle2, MessageCircle, Paperclip, Plus, Sparkles, Trash2, Zap } from 'lucide-react'
+import { AlertTriangle, Bell, CheckCircle2, Link as LinkIcon, MessageCircle, Paperclip, Plus, Sparkles, Trash2, Zap } from 'lucide-react'
 import {
   getAutoMessageTriggers,
   getAutoMessageRules,
@@ -319,6 +319,13 @@ export function AutoMessagesTab({
                           </span>
                         </Badge>
                       )}
+                      {rule.buttonUrl && (
+                        <Badge tone="default">
+                          <span className="inline-flex items-center gap-1">
+                            <LinkIcon className="h-3 w-3" /> Tugma
+                          </span>
+                        </Badge>
+                      )}
                       {rule.attachmentId && (
                         <Badge tone="default">
                           <span className="inline-flex items-center gap-1">
@@ -383,6 +390,8 @@ function toInput(r: AutoMessageRule): AutoMessageRuleInput {
     // ⚠️ SHART: ro'yxatdagi yoqish/o'chirish shu yo'l bilan saqlaydi — usiz bir nechta kun bitta kunga tushib qolardi.
     scheduleDays: r.trigger === MULTI_DAY_TRIGGER ? r.scheduleDays : undefined,
     ackButton: r.ackButton ?? false,
+    buttonText: r.buttonText ?? '',
+    buttonUrl: r.buttonUrl ?? '',
     attachmentId: r.attachmentId ?? null,
   }
 }
@@ -426,6 +435,8 @@ function RuleFormModal({
     rule?.scheduleDays?.length ? rule.scheduleDays : [rule?.scheduleDayOfMonth ?? initialTrigger?.defaultDay ?? 1],
   )
   const [ack, setAck] = useState<boolean>(rule ? !!rule.ackButton : !!initialTrigger?.defaultAck)
+  const [buttonText, setButtonText] = useState(rule?.buttonText ?? '')
+  const [buttonUrl, setButtonUrl] = useState(rule?.buttonUrl ?? '')
   const [attachment, setAttachment] = useState<PickedAttachment | null>(rule?.attachment ?? null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -488,6 +499,10 @@ function RuleFormModal({
       setError('Oy kunini kiriting (1-31)')
       return
     }
+    if (!!buttonText.trim() !== !!buttonUrl.trim()) {
+      setError("Tugma uchun matn va havolani birga yozing (yoki ikkalasini bo'sh qoldiring)")
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -506,6 +521,8 @@ function RuleFormModal({
         scheduleDayOfMonth: multiDay ? scheduleDays[0] : (scheduleDay ?? 1),
         scheduleDays: multiDay ? scheduleDays : undefined,
         ackButton: ack,
+        buttonText: buttonText.trim(),
+        buttonUrl: buttonUrl.trim(),
         attachmentId: attachment?.id ?? null,
       }
       if (rule) await updateAutoMessageRule(rule.id, input)
@@ -695,6 +712,28 @@ function RuleFormModal({
 
           <AttachmentPicker label="Rasm/fayl" value={attachment} onChange={setAttachment} />
 
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Input
+                label="Havolali tugma matni (ixtiyoriy)"
+                value={buttonText}
+                maxLength={64}
+                onChange={(e) => setButtonText(e.target.value)}
+                placeholder="Kanalga o'tish"
+              />
+              <Input
+                label="Tugma havolasi"
+                value={buttonUrl}
+                maxLength={1000}
+                onChange={(e) => setButtonUrl(e.target.value)}
+                placeholder="https://t.me/..."
+              />
+            </div>
+            <p className="text-xs text-slate-400">
+              Telegram xabari ostida tugma chiqadi, bosilsa havola ochiladi. Kerak bo'lmasa bo'sh qoldiring.
+            </p>
+          </div>
+
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="h-4 w-4 accent-brand-600" />
             "Qabul qildim" tugmasi
@@ -710,6 +749,7 @@ function RuleFormModal({
             mode={preview?.mode ?? 'text'}
             loading={loading}
             ackButton={ack}
+            linkButton={buttonUrl.trim() ? buttonText : ''}
             attachment={attachment}
             emptyHint={trigger?.templateOptional ? 'Tizim matni yuboriladi' : undefined}
           />

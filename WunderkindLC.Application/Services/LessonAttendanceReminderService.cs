@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using WunderkindLC.Application.Abstractions;
+using WunderkindLC.Application.Services.Messaging;
 using WunderkindLC.Domain;
 
 namespace WunderkindLC.Application.Services;
@@ -285,8 +286,9 @@ public class LessonAttendanceReminderService(
             var chatIds = await db.TelegramRegistrations
                 .Where(r => r.TeacherId == teacher.Id)
                 .Select(r => r.ChatId).Distinct().ToListAsync(ct);
+            var keyboard = MessageLinkButton.Keyboard(rule.ButtonText, rule.ButtonUrl);
             foreach (var chatId in chatIds)
-                await telegram.SendMessageAsync(chatId, $"🔔 {title}\n\n{body}", ct: ct);
+                await telegram.SendMessageAsync(chatId, $"🔔 {title}\n\n{body}", keyboard, ct);
         }
     }
 }

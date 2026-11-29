@@ -183,6 +183,13 @@ begona id MAVJUDLIGINI tasdiqlardi; natija `WrongChat`/`NotFound` faqat ichki). 
 EMAS (botga o'qildi belgisi kelmaydi). ⚠️ `mack:` umumiy bo'sh `answerCallbackQuery` dan OLDIN ushlanadi
 (`MessagingRbacTests` qulflaydi). (Kanban `wtdone:`/`wtok:` tugmalari — 2026-10-21: Kanban «Topshiriqlar» olib tashlandi (o'rniga HR topshiriqlari).)
 
+### Havolali tugma (`MessageLinkButton`, 2026-11-29, migratsiya `AddAutoMessageButton`)
+
+Avto-qoidada ixtiyoriy BITTA tugma: `ButtonText` (≤ 64) + `ButtonUrl` (http/https/tg; sxemasiz «t.me/…» → https). Buzuq manzil
+saqlashda rad etiladi (Telegram aks holda butun xabarni qabul qilmaydi). Navbat qatoriga NUSXA yoziladi; tugma «✅ Qabul qildim»
+ustida, «Qabul qildim» bosilgach ham QOLADI. Yangi `OutboxItem` joyi qo'shsangiz — `ButtonText/ButtonUrl` ni uzating.
+Qo'lda yuboriladigan kampaniyalarda tugma YO'Q. Testlar: `MessageLinkButtonTests`.
+
 ### Biriktirma (`MessageAttachments`, `MessageAttachmentStore`)
 
 Bitta xabarga bitta fayl: rasm jpg/png ≤ 10 MB, video mp4 ≤ 50 MB, hujjat pdf/docx/xlsx/pptx/doc/xls/ppt ≤ 50 MB.

@@ -257,6 +257,7 @@ public class PaymentReminderService(
                             Relation: toTeacher ? "" : TelegramRelations.Effective(reg.Relation),
                             RecipientName: toTeacher ? teacher!.FullName : s.FullName,
                             SourceId: rule.Id, AttachmentId: rule.AttachmentId, AckRequired: rule.AckButton,
+                            ButtonText: rule.ButtonText, ButtonUrl: rule.ButtonUrl,
                             DedupeKey: $"{JobKey}:{rule.Id}:{s.Id}:{(string.IsNullOrEmpty(item.Group?.Id) ? "none" : item.Group!.Id)}:{reg.ChatId}:{day}"), ct);
                         if (row is not null) queued++;
                     }

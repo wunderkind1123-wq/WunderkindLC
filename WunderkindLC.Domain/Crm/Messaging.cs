@@ -53,6 +53,9 @@ public class MessageDelivery
     public string? AttachmentId { get; set; }
     /// <summary>Adds the «✅ Qabul qildim» button (callback <c>mack:{Id}</c>).</summary>
     public bool AckRequired { get; set; }
+    /// <summary>Havolali tugma (<c>MessageLinkButton</c>) — navbatga qo'yilgan paytdagi nusxa; <c>""</c> = tugma yo'q.</summary>
+    public string ButtonText { get; set; } = string.Empty;
+    public string ButtonUrl { get; set; } = string.Empty;
     /// <summary>pending · sending · sent · failed · blocked · unknown · expired · cancelled (concurrency token).</summary>
     public string Status { get; set; } = "pending";
     public int Attempts { get; set; }
@@ -119,6 +122,9 @@ public partial class AutoMessageRule
 {
     /// <summary>Adds the «✅ Qabul qildim» button to every Telegram message of the rule.</summary>
     public bool AckButton { get; set; }
+    /// <summary>Optional URL button under every Telegram message of the rule (both empty = no button).</summary>
+    public string ButtonText { get; set; } = string.Empty;
+    public string ButtonUrl { get; set; } = string.Empty;
     /// <summary>Optional media sent with every message of the rule (e.g. a birthday card).</summary>
     public string? AttachmentId { get; set; }
 }

@@ -80,6 +80,9 @@ export interface AutoMessageRule {
   createdAt: string
   /** «✅ Qabul qildim» tugmasi har Telegram xabarida. */
   ackButton?: boolean
+  /** Xabar ostidagi havolali tugma ('' — tugma yo'q). */
+  buttonText?: string
+  buttonUrl?: string
   /** Har xabar bilan ketadigan fayl (masalan tabrik kartasi). */
   attachmentId?: string | null
   /** Biriktirma ma'lumoti (faqat o'qishda keladi). */

@@ -15,7 +15,8 @@ public sealed record OutboxItem(
     string? StudentId = null, string? TeacherId = null, string? RegistrationId = null,
     string Relation = "", string RecipientName = "",
     string? BroadcastId = null, string? SourceId = null, string? AttachmentId = null,
-    bool AckRequired = false, string? DedupeKey = null, string? CreatedById = null);
+    bool AckRequired = false, string? DedupeKey = null, string? CreatedById = null,
+    string ButtonText = "", string ButtonUrl = "");
 
 /// <summary>Delivery counters of the rows of one source record (U3b: absent-notice item, test, achievement…).</summary>
 public sealed record DeliverySummary(int Total, int Sent, int Failed, int Blocked, int Pending, int Acked);
@@ -62,6 +63,8 @@ public static class TelegramOutbox
             Text = item.Text ?? "",
             AttachmentId = item.AttachmentId,
             AckRequired = item.AckRequired,
+            ButtonText = item.ButtonText ?? "",
+            ButtonUrl = item.ButtonUrl ?? "",
             Status = "pending",
             CreatedAt = now,
             NextAttemptAt = now,

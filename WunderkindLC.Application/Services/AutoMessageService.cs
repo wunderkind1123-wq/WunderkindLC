@@ -131,6 +131,7 @@ public class AutoMessageService(
                             SourceId: sourceId ?? rule.Id,
                             AttachmentId: attachmentId ?? rule.AttachmentId,
                             AckRequired: rule.AckButton,
+                            ButtonText: rule.ButtonText, ButtonUrl: rule.ButtonUrl,
                             DedupeKey: eventKey is null ? null : $"{trigger}:{rule.Id}:{s.Id}:{reg.ChatId}:{eventKey}"), ct);
                         if (row is null) continue;
                         queued++;
@@ -179,7 +180,7 @@ public class AutoMessageService(
                     TelegramOutbox.SourceAuto, AutoMessageTriggers.BotConnected, reg.ChatId, text,
                     StudentId: s.Id, RegistrationId: reg.Id, Relation: TelegramRelations.Effective(reg.Relation),
                     RecipientName: s.FullName, SourceId: rule.Id, AttachmentId: rule.AttachmentId,
-                    AckRequired: rule.AckButton,
+                    AckRequired: rule.AckButton, ButtonText: rule.ButtonText, ButtonUrl: rule.ButtonUrl,
                     DedupeKey: $"{AutoMessageTriggers.BotConnected}:{rule.Id}:{s.Id}:{reg.ChatId}"), ct);
                 if (row is not null) queued++;
             }

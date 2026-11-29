@@ -503,7 +503,9 @@ public record AutoMessageRuleDto(
     // CRM upgrade P2.5: «✅ Qabul qildim» button + optional media of every message of the rule.
     bool AckButton = false, string? AttachmentId = null, MessageAttachmentDto? Attachment = null,
     // 2026-11-16: oyning bir nechta kuni (payment_debt) — bo'sh emas, kamida [ScheduleDayOfMonth].
-    int[]? ScheduleDays = null);
+    int[]? ScheduleDays = null,
+    // 2026-11-29: havolali tugma ("" — tugma yo'q).
+    string ButtonText = "", string ButtonUrl = "");
 /// <summary>Avto-xabar qoidasini saqlash (yaratish/tahrirlash).</summary>
 public record SaveAutoMessageRuleRequest(
     string Trigger, string Name, bool Enabled,
@@ -512,7 +514,9 @@ public record SaveAutoMessageRuleRequest(
     string ScheduleType = "daily", string ScheduleTime = "09:00", int ScheduleDayOfMonth = 1,
     bool AckButton = false, string? AttachmentId = null,
     // null — eski mijoz (tegilmaydi: bitta kun ScheduleDayOfMonth dan); faqat payment_debt da o'qiladi.
-    int[]? ScheduleDays = null);
+    int[]? ScheduleDays = null,
+    // Havolali tugma: ikkalasi null — eski mijoz (tegilmaydi), ikkalasi "" — olib tashlash.
+    string? ButtonText = null, string? ButtonUrl = null);
 
 /// <summary>Moliyada o'quvchi qatori. Charged = jami to'liq oylik (chegirmasiz);
 /// Discount = jami berilgan chegirma; Paid = haqiqiy naqd to'lovlar yig'indisi (turli oylar uchun);

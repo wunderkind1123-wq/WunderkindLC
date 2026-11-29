@@ -194,6 +194,7 @@ public class CustomReminderService(
                 StudentId: isTeacher ? null : entityId, TeacherId: isTeacher ? entityId : null, RegistrationId: reg.Id,
                 Relation: isTeacher ? "" : TelegramRelations.Effective(reg.Relation), RecipientName: recipientName,
                 SourceId: rule.Id, AttachmentId: rule.AttachmentId, AckRequired: rule.AckButton,
+                ButtonText: rule.ButtonText, ButtonUrl: rule.ButtonUrl,
                 DedupeKey: $"{JobKey}:{rule.Id}:{(isTeacher ? "t" : "s")}:{entityId}:{reg.ChatId}:{day}"), ct);
         }
     }

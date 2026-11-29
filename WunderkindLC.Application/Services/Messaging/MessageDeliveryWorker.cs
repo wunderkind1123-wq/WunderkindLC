@@ -181,7 +181,7 @@ public class MessageDeliveryWorker(
     /// <summary>Sends the row (one or two Telegram messages). Throttle bookkeeping happens here.</summary>
     private async Task<TgSendOutcome> SendRowAsync(IAppDbContext db, MessageDelivery row, MessageAttachment? attachment)
     {
-        var keyboard = row.AckRequired ? MessageAckService.Keyboard(row.Id) : null;
+        var keyboard = MessageAckService.Keyboard(row, row.AckRequired);
         var text = row.Text ?? "";
 
         if (row.AttachmentId is not null && attachment is null)
