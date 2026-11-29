@@ -364,7 +364,7 @@ public sealed class OperationsTools(McpToolContext t)
 
     [McpServerTool(Name = "auto_message_rules", Title = "Avto-xabar qoidalari",
         ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Sozlangan avtomatik xabar qoidalari («Xabarlar → Avto xabarlar»): qaysi hodisada (to'lov qabul qilindi, "
+    [Description("Sozlangan avtomatik xabar qoidalari («Sozlamalar → Avtoxabarlar»): qaysi hodisada (to'lov qabul qilindi, "
         + "qarzdorlik, darsga kelmadi, tug'ilgan kun va h.k.) kimga (ota-ona / o'quvchi / o'qituvchi) qanday matn "
         + "yuboriladi, qoida yoqilganmi, Telegram kanali yoqilganmi, «✅ Qabul qildim» tugmasi (ackButton) va fayl "
         + "(hasAttachment) bormi, jadval maydonlari (rejim: monthly_day_time — oyning tanlangan kuni va soatida (qarzdorlik, "

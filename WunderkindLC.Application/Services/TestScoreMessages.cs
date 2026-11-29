@@ -28,7 +28,7 @@ namespace WunderkindLC.Application.Services;
 public static class TestScoreMessages
 {
     public const string RuleMissing =
-        "\"Test natijasi (ota-onaga)\" avto-xabar qoidasi yoqilmagan — Xabarlar → Avto xabarlar";
+        "\"Test natijasi (ota-onaga)\" avto-xabar qoidasi yoqilmagan — Sozlamalar → Avtoxabarlar";
 
     /// <summary>Unranked place in the rating tokens.</summary>
     public const string NoRank = "—";

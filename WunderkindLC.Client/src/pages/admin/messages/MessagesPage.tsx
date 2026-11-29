@@ -1,21 +1,22 @@
 import { useState } from 'react'
-import { FileText, History, MessageSquare, Send, Wallet, Zap } from 'lucide-react'
+import { Navigate } from 'react-router-dom'
+import { FileText, History, MessageSquare, Send, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { cn } from '@/lib/utils'
 import { tabFromUrl } from '@/lib/tabParam'
 import { usePerm } from '@/lib/permissions'
 import { TelegramComposer } from './TelegramComposer'
 import { DebtorsTab } from './DebtorsTab'
-import { AutoMessagesTab } from './AutoMessagesTab'
 import { TemplatesTab } from './TemplatesTab'
 import { HistoryTab } from './HistoryTab'
 
-const TABS = ['yuborish', 'qarzdorlar', 'avto', 'shablonlar', 'tarix'] as const
+const TABS = ['yuborish', 'qarzdorlar', 'shablonlar', 'tarix'] as const
 type Tab = (typeof TABS)[number]
 
 /**
  * «Telegram xabarlar» (CRM upgrade P2.8) — tablar `?tab=` bilan (`lib/tabParam`):
- * «Xabar yuborish» (default) · «Qarzdorlar» · «Avto xabarlar» · «Shablonlar» · «Tarix».
+ * «Xabar yuborish» (default) · «Qarzdorlar» · «Shablonlar» · «Tarix».
+ * ⚠️ «Avto xabarlar» 2026-11-30 da Sozlamalar → «Avtoxabarlar» ga ko'chdi; eski `?tab=avto` o'sha yerga yo'naltiriladi.
  * Hammasi Telegram OUTBOX orqali (sanoq, oluvchi bo'yicha hisobot, «Qabul qildim»).
  */
 export function MessagesPage() {
@@ -26,6 +27,10 @@ export function MessagesPage() {
     typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('campaign'),
   )
   const canSend = can('messages.broadcast', 'create')
+
+  // Eski xatcho'p: «Avto xabarlar» tabi Sozlamalarga ko'chdi.
+  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'avto')
+    return <Navigate to="/admin/sozlamalar/umumiy?bolim=avtoxabarlar" replace />
 
   const openReport = (id: string) => {
     setCampaignId(id)
@@ -45,9 +50,6 @@ export function MessagesPage() {
             <TabButton active={tab === 'qarzdorlar'} onClick={() => setTab('qarzdorlar')} icon={Wallet}>
               Qarzdorlar
             </TabButton>
-            <TabButton active={tab === 'avto'} onClick={() => setTab('avto')} icon={Zap}>
-              Avto xabarlar
-            </TabButton>
             <TabButton active={tab === 'shablonlar'} onClick={() => setTab('shablonlar')} icon={FileText}>
               Shablonlar
             </TabButton>
@@ -62,12 +64,6 @@ export function MessagesPage() {
         <TelegramComposer canSend={canSend} onSent={openReport} />
       ) : tab === 'qarzdorlar' ? (
         <DebtorsTab canSend={canSend} onSent={openReport} />
-      ) : tab === 'avto' ? (
-        <AutoMessagesTab
-          canCreate={can('messages.broadcast', 'create')}
-          canEdit={can('messages.broadcast', 'edit')}
-          canDelete={can('messages.broadcast', 'delete')}
-        />
       ) : tab === 'shablonlar' ? (
         <TemplatesTab
           canCreate={can('messages.broadcast', 'create')}

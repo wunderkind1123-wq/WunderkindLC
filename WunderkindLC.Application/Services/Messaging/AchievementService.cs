@@ -17,7 +17,7 @@ public static class AchievementService
     public static readonly string[] Kinds = { "ielts", "cefr", "certificate", "olympiad", "other" };
 
     public const string ErrArchived = "Arxivdagi o'quvchiga tabrik yuborilmaydi";
-    public const string ErrNoRule = "«Yutuq» avto-xabar qoidasi yoqilmagan — Xabarlar → Avto xabarlar";
+    public const string ErrNoRule = "«Yutuq» avto-xabar qoidasi yoqilmagan — Sozlamalar → Avtoxabarlar";
 
     public static string KindLabel(string? kind) => kind switch
     {

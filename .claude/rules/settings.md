@@ -53,3 +53,11 @@ menyuda Future → Sozlamalar ostida QOLADI.
 1. `settingsGroups.ts` ga band yoki qator qo'shing (edutizimdagi mos guruhga), `perm` — haqiqiy kalit.
 2. `panel` bo'lsa — `SettingsGroupPage.Panel` ga kalit → komponent qo'shing.
 3. Eski joyida menyu bandi bo'lsa — O'CHIRING (bir band ikki joyda turmasin; test ushlaydi).
+
+## 6. «Avtoxabarlar» (2026-11-30, egasi)
+
+Umumiy sozlamalar → **Avtoxabarlar** (`?bolim=avtoxabarlar`, panel `autoMessages` → `AutoMessagesSettings`,
+ruxsat `messages.broadcast`). Ichida — avvalgi «Telegram xabarlar» → «Avto xabarlar» tabi (`AutoMessagesTab`,
+o'zgarishsiz). O'sha tab «Telegram xabarlar» sahifasidan OLIB TASHLANDI; eski `/admin/messages?tab=avto` shu
+bo'limga yo'naltiriladi (`MessagesPage`). Hozircha FAQAT o'quvchi va ota-onalar; ustozlar va xodimlar avtoxabarlari —
+egasi keyin aytadi (bo'sh tab qo'yilmagan). Matnlardagi yo'l: «Sozlamalar → Avtoxabarlar».

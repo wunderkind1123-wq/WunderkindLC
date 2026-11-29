@@ -81,7 +81,7 @@ export function SendResultsPanel({
       )}
       {error && <p className="mt-2 text-[12px] font-semibold text-rose-600">{error}</p>}
       <p className="mt-1.5 text-[11px] text-faint">
-        Faqat yangi yoki o'zgargan natijalar yuboriladi. Xabar matni — «Xabarlar → Avto xabarlar» dagi «Test natijasi
+        Faqat yangi yoki o'zgargan natijalar yuboriladi. Xabar matni — «Sozlamalar → Avtoxabarlar» dagi «Test natijasi
         (ota-onaga)» qoidasi.
       </p>
     </div>

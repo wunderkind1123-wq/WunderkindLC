@@ -74,7 +74,7 @@ export function TopBottomTab() {
         <p className="text-xs text-slate-500">
           {data.monthLabel} testlari o'rtachasi bo'yicha · {data.scope === 'centre' ? 'butun markaz' : 'har guruh'} · TOP/BOTTOM
           soni: {data.count} (kichik guruhda — o'quvchilar sonining yarmigacha). Xabarlar «Oylik TOP — tashakkurnoma» va
-          «Oylik quyi natija — e'tibor» avto-xabar qoidalari kunida ketadi (Xabarlar → Avto xabarlar).
+          «Oylik quyi natija — e'tibor» avto-xabar qoidalari kunida ketadi (Sozlamalar → Avtoxabarlar).
         </p>
       )}
       {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}

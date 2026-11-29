@@ -59,6 +59,7 @@ ulangan ota-onalar soni), lekin chat darvozasidan TASHQARIDA — `messages.broad
 ## 0.5. TELEGRAM OUTBOX — CRM upgrade Phase 2 (2026-10-12, `docs/SPEC-crm-upgrade.md` §3)
 
 Kod: `Application/Services/Messaging/*`, `MessagingController` (`api/admin/messaging`), `Server/Crm/CrmMessagingSetup.cs`.
+⚠️ 2026-11-30: avto-xabar qoidalari UI — **Sozlamalar → Avtoxabarlar** (`settings.md` §6); «Telegram xabarlar» sahifasida «Avto xabarlar» tabi YO'Q.
 Testlar: `TelegramHtmlTests`, `MessageDeliveryWorkerTests`, `MessageAudienceTests`, `MessagingFlowTests`, `MessagingRbacTests`.
 Migratsiya (integrator): `CrmMessaging` + `docs/migrations/Phase2.sql`.
 

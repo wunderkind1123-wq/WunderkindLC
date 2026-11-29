@@ -22,6 +22,7 @@ import {
   IconGift,
   IconLayoutGrid,
   IconListDetails,
+  IconMessageBolt,
   IconMessages,
   IconMicrophone,
   IconPhoneCall,
@@ -41,7 +42,9 @@ import {
 export type SettingsGroupKey = 'umumiy' | 'moliya' | 'oquv' | 'sotuv' | 'ilova'
 
 /** Bo'lim ichida chiziladigan TAYYOR sozlama komponenti (kalit → komponent `SettingsGroupPage` da). */
-export type SettingsPanelKey = 'check' | 'school' | 'account' | 'reasons' | 'channels' | 'azure' | 'gemini' | 'mcp' | 'servis'
+export type SettingsPanelKey =
+  | 'check' | 'school' | 'account' | 'reasons' | 'channels' | 'azure' | 'gemini' | 'mcp' | 'servis'
+  | 'autoMessages'
 
 /** Qatordan ochiladigan oyna (mavjud modallar). */
 export type SettingsModalKey =
@@ -147,6 +150,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
           },
         ],
       },
+      // Avtoxabarlar (2026-11-30): hozircha o'quvchi va ota-onalar — ilgari «Telegram xabarlar» → «Avto xabarlar» tabi.
+      { key: 'avtoxabarlar', label: 'Avtoxabarlar', icon: IconMessageBolt, kind: 'panel', panel: 'autoMessages', perm: 'messages.broadcast' },
       { key: 'chek', label: 'Chek', icon: IconReceipt, kind: 'panel', panel: 'check', perm: 'settings.check' },
       { key: 'markaz', label: "Markaz ma'lumotlari", icon: IconBuildingCommunity, kind: 'panel', panel: 'school', perm: 'settings.school' },
       { key: 'foydalanuvchi', label: 'Foydalanuvchi sozlamalari', icon: IconUserCog, kind: 'panel', panel: 'account' },
@@ -297,4 +302,6 @@ export const LEGACY_SETTINGS_REDIRECTS: Record<string, string> = {
   channels: '/admin/sozlamalar/sotuv?bolim=kanallar',
   'azure-speech': '/admin/sozlamalar/ilova?bolim=azure',
   gemini: '/admin/sozlamalar/ilova?bolim=gemini',
+  // «Telegram xabarlar» sahifasidagi eski «Avto xabarlar» tabi (`/admin/messages?tab=avto` — `MessagesPage` o'zi yo'naltiradi).
+  'auto-messages': '/admin/sozlamalar/umumiy?bolim=avtoxabarlar',
 }
