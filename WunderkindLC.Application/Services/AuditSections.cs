@@ -136,6 +136,11 @@ public static class AuditSections
         // `marketing` ruxsat kaliti bilan bir xil (`adminPermissions` da allaqachon bor).
         // ⚠️ Bu yozuvlarda TOKEN/SECRET hech qachon bo'lmaydi ("Maxfiy qiymat yozilmaydi" qoidasi),
         // shuningdek mijozning DM matni ham tarixga ko'chirilmaydi — faqat "kimga javob berildi".
+        ["olympiad_event"] = "marketing",
+        ["olympiad_registration"] = "marketing",
+        ["olympiad_participant"] = "marketing",
+        ["olympiad_broadcast"] = "marketing",
+        ["olympiad_settings"] = "marketing",
         ["Instagram"] = "marketing",
 
         ["Book"] = "books",

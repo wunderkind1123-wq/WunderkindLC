@@ -323,6 +323,18 @@ export const navByRole: Record<Role, NavItem[]> = {
             { label: 'Sozlamalar', to: '/admin/marketing/settings', perm: 'marketing.settings' },
           ],
         },
+        {
+          // Tashqi bolalar uchun bepul olimpiadalar — alohida bot, QR bilan kirish (.claude/rules/olympiad.md).
+          label: 'Olimpiada',
+          to: '#marketing-olimpiada',
+          children: [
+            { label: 'Tadbirlar', to: '/admin/olimpiada', end: true, perm: 'marketing.olympiad' },
+            { label: 'Kirish (QR)', to: '/admin/olimpiada/kirish', permAny: ['marketing.olympiadCheckin', 'marketing.olympiad'] },
+            { label: 'Ishtirokchilar', to: '/admin/olimpiada/ishtirokchilar', perm: 'marketing.olympiad' },
+            { label: 'Rassilka', to: '/admin/olimpiada/rassilka', perm: 'marketing.olympiad' },
+            { label: 'Olimpiada sozlamalari', to: '/admin/olimpiada/sozlamalar', perm: 'marketing.olympiad' },
+          ],
+        },
       ],
     },
     {

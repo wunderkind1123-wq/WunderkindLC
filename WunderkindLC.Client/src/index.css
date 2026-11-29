@@ -1563,3 +1563,61 @@ body {
   border: 0;
   margin: 12px 0;
 }
+
+@keyframes toast-in-top {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Kompyuter: o'ng tepadan tushadi — u yerda gorizontal markazlash yo'q,
+   shuning uchun faqat Y bo'yicha siljiydi. */
+@keyframes toast-in-corner {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toast-in {
+  animation: toast-in-top 160ms ease-out;
+}
+
+@media (min-width: 640px) {
+  .toast-in {
+    animation: toast-in-corner 160ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none;
+  }
+}
+
+/* Right-side form panel (components/ui/Drawer.tsx). */
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.drawer-in {
+  animation: drawer-in 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-in {
+    animation: none;
+  }
+}

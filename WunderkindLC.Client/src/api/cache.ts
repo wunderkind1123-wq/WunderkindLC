@@ -208,6 +208,9 @@ const CROSS_INVALIDATION: Record<string, string[]> = {
   '/admin/lead-tasks': ['/admin/leads', '/admin/hr', '/hr'],
   // Bosqich/manba nomlari lid qatorlariga denormalizatsiya qilingan.
   '/admin/lead-stages': ['/admin/leads', '/admin/lead-forms'],
+  // Olimpiada: «Lidga aylantirish» lid ochadi; kirish belgisi tadbir sonlarini o'zgartiradi.
+  '/admin/olympiad': ['/admin/olympiad-checkin', '/admin/leads', '/admin/lead-sources'],
+  '/admin/olympiad-checkin': ['/admin/olympiad'],
   '/admin/lead-sources': ['/admin/leads', '/admin/lead-forms'],
   '/admin/lead-forms': ['/admin/leads', '/admin/lead-sources', '/admin/level-tests'],
   // Instagram suhbatidan LID yaratiladi (`conversations/{id}/create-lead`, ads/leads retry).

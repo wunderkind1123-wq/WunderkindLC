@@ -163,6 +163,14 @@ public static class BackupService
         await Add("leadStages", db.LeadStages);
         await Add("leadEvents", db.LeadEvents);
         await Add("leadSources", db.LeadSources);
+        await Add("olympiadSettings", db.OlympiadSettings);
+        await Add("olympiadChannels", db.OlympiadChannels);
+        await Add("olympiadParticipants", db.OlympiadParticipants);
+        await Add("olympiadEvents", db.OlympiadEvents);
+        await Add("olympiadRegistrations", db.OlympiadRegistrations);
+        await Add("olympiadReminders", db.OlympiadReminders);
+        await Add("olympiadBroadcasts", db.OlympiadBroadcasts);
+        await Add("olympiadTemplates", db.OlympiadTemplates);
         await Add("schoolGradeOptions", db.SchoolGradeOptions);
         await Add("leadForms", db.LeadForms);
         await Add("leadFormFields", db.LeadFormFields);

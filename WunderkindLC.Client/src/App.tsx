@@ -106,6 +106,14 @@ const SupportPage = lazy(() => import('@/pages/admin/support/SupportPage').then(
 const SupportDetailPage = lazy(() => import('@/pages/admin/support/SupportDetailPage').then((m) => ({ default: m.SupportDetailPage })))
 const PublicTestPage = lazy(() => import('@/pages/public/PublicTestPage').then((m) => ({ default: m.PublicTestPage })))
 const VerifyCertificatePage = lazy(() => import('@/pages/public/VerifyCertificate').then((m) => ({ default: m.VerifyCertificatePage })))
+// Olimpiada (.claude/rules/olympiad.md) — LAZY: QR skaner va diagrammalar asosiy bundle'ga tushmasin.
+const OlympiadEventsPage = lazy(() => import('@/pages/admin/olympiad/EventsPage'))
+const OlympiadEventPage = lazy(() => import('@/pages/admin/olympiad/EventPage'))
+const OlympiadCheckinPage = lazy(() => import('@/pages/admin/olympiad/CheckinPage'))
+const OlympiadParticipantsPage = lazy(() => import('@/pages/admin/olympiad/ParticipantsPage'))
+const OlympiadBroadcastsPage = lazy(() => import('@/pages/admin/olympiad/BroadcastsPage'))
+const OlympiadSettingsPage = lazy(() => import('@/pages/admin/olympiad/SettingsPage'))
+const OlympiadScannerPage = lazy(() => import('@/pages/public/OlympiadScannerPage'))
 const PrivacyPolicyPage = lazy(() => import('@/pages/public/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })))
 const DataDeletionPage = lazy(() => import('@/pages/public/DataDeletionPage').then((m) => ({ default: m.DataDeletionPage })))
 const PublicCertificatesPage = lazy(() => import('@/pages/public/PublicCertificatesPage').then((m) => ({ default: m.PublicCertificatesPage })))
@@ -247,6 +255,8 @@ export default function App() {
         {/* Sertifikat tekshiruvi (autentifikatsiyasiz) */}
         <Route path="/verify-certificate/:id" element={<VerifyCertificatePage />} />
         {/* Maxfiylik siyosati (autentifikatsiyasiz) — Google Play / App Store uchun */}
+        {/* Olimpiada botidagi QR skaner (Telegram Mini App) — login yo'q, initData bilan */}
+        <Route path="/olimpiada-skaner" element={<OlympiadScannerPage />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/privacy-policy" element={<Navigate to="/privacy" replace />} />
         {/* Ma'lumotni o'chirish — Meta App sozlamalaridagi «Data Deletion Instructions URL»
@@ -288,6 +298,12 @@ export default function App() {
             <Route path="marketing/kontent/post/:id" element={<RequirePerm perm="marketing.content"><ContentComposer /></RequirePerm>} />
             <Route path="marketing/javob-sifati" element={<RequirePerm perm="marketing.quality"><InstagramQuality /></RequirePerm>} />
             <Route path="marketing/settings" element={<RequirePerm perm="marketing.settings"><InstagramSettings /></RequirePerm>} />
+            <Route path="olimpiada" element={<RequirePerm perm="marketing.olympiad"><OlympiadEventsPage /></RequirePerm>} />
+            <Route path="olimpiada/kirish" element={<RequirePerm perm="marketing.olympiadCheckin" anyOf={['marketing.olympiad']}><OlympiadCheckinPage /></RequirePerm>} />
+            <Route path="olimpiada/ishtirokchilar" element={<RequirePerm perm="marketing.olympiad"><OlympiadParticipantsPage /></RequirePerm>} />
+            <Route path="olimpiada/rassilka" element={<RequirePerm perm="marketing.olympiad"><OlympiadBroadcastsPage /></RequirePerm>} />
+            <Route path="olimpiada/sozlamalar" element={<RequirePerm perm="marketing.olympiad"><OlympiadSettingsPage /></RequirePerm>} />
+            <Route path="olimpiada/:id" element={<RequirePerm perm="marketing.olympiad"><OlympiadEventPage /></RequirePerm>} />
             <Route path="leads" element={<RequirePerm perm="leads.list"><LeadsPage /></RequirePerm>} />
             {/* CALL CENTER (2026-11-12, egasi): avtomatik kelgan lidlar kanbani; «Markazga keldi» — Buyurtmalarga. */}
             <Route path="leads/call-center" element={<RequirePerm perm="leads.callcenter"><LeadsPage mode="callcenter" /></RequirePerm>} />
