@@ -116,6 +116,11 @@ public static class AppSecrets
     /// faqat shu bot ishlamaydi — asosiy bot va o'qituvchi paneli odatdagidek ishlaydi.</summary>
     public static string TeacherBotToken => Read("TeacherBot:BotToken", EnvKeys.TeacherBotToken);
 
+    /* ---------- Olimpiada boti (ALOHIDA bot) ---------- */
+
+    /// <summary>Olimpiada boti tokeni — boshqa botlarnikidan FARQLI bo'lishi shart (filialga berilmaydi).</summary>
+    public static string OlympiadBotToken => Read("Olympiad:BotToken", EnvKeys.OlympiadBotToken);
+
     /* ---------- Google service account (ex-Firebase) ---------- */
 
     /// <summary>Google (ex-Firebase) service account JSON (to'liq, bir qatorda). Push 2026-10 da olib
@@ -259,6 +264,7 @@ public static class AppSecrets
         public const string TelegramRouterSecret = "TELEGRAM_ROUTER_SECRET";
         public const string CareerBotToken = "CAREER_BOT_TOKEN";
         public const string TeacherBotToken = "TEACHER_BOT_TOKEN";
+        public const string OlympiadBotToken = "OLYMPIAD_BOT_TOKEN";
         public const string FcmServiceAccountJson = "FCM_SERVICE_ACCOUNT_JSON";
         public const string GeminiApiKey = "GEMINI_API_KEY";
         public const string AzureSpeechKey = "AZURE_SPEECH_KEY";

@@ -1,3 +1,4 @@
+import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { Student } from '@/types'
@@ -9,7 +10,6 @@ import { apiErrorMessage } from '@/lib/utils'
 import { readBackState } from '@/lib/nav'
 import { PhoneDupeModal } from '../PhoneDupeModal'
 import { findPhoneDupes, joinName, payloadFromStudent } from '../studentFormModel'
-import { SCHOOL_GRADE_OPTIONS } from '@/lib/schoolGrades'
 import { FilledPhoneWrap, FormButton, FormField, ProfileSection, SelectField, TextField } from './shared'
 
 /**
@@ -33,6 +33,7 @@ export function EditTab({
   canArchive: boolean
   onSaved: () => void
 }) {
+  const gradeOptions = useSchoolGradeOptions()
   const navigate = useNavigate()
   const { backTo } = readBackState(useLocation().state, { backTo: '/admin/students', backLabel: '' })
   const [form, setForm] = useState<StudentPayload>(() => payloadFromStudent(student))
@@ -166,7 +167,7 @@ export function EditTab({
               onChange={(e) => update('schoolGrade', e.target.value ? Number(e.target.value) : 0)}
             >
               <option value="">Tanlang</option>
-              {SCHOOL_GRADE_OPTIONS.map((o) => (
+              {gradeOptions.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>

@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+﻿import { SchoolGradesCard } from './SchoolGradesCard'
+import { useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, Check, UserX, Snowflake, RotateCcw, UserMinus, Users, Layers, GraduationCap, Briefcase, Wallet, Megaphone, PhoneCall, Archive, Tag } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { AbsenceReason, ActionReason, LeadSource } from '@/types'
@@ -215,6 +216,9 @@ export function ReasonsPage({ embedded = false }: { embedded?: boolean } = {}) {
 
         {/* Lid manbalari (CRM) */}
         <LeadSourcesCard sources={sources} onChange={setSources} />
+
+        {/* Sinf toifalari */}
+        <SchoolGradesCard />
 
         {/* Amal sabablari — kategoriyalar */}
         {visibleCategories.map((cat) => (

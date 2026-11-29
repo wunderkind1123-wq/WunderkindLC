@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft, GraduationCap, CalendarCheck, ClipboardCheck,
@@ -163,6 +164,7 @@ type Tab =
   | 'ai'
 
 export function StudentDetailPage() {
+  useSchoolGradeOptions()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { can } = usePerm()

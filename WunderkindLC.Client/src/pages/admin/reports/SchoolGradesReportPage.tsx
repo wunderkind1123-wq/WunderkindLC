@@ -1,3 +1,4 @@
+import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
 import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { GraduationCap, RefreshCw, UserCheck, Users } from 'lucide-react'
@@ -43,6 +44,7 @@ function inScope(s: Student, scope: Scope): boolean {
 const pct = (n: number, total: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : '—')
 
 export function SchoolGradesReportPage() {
+  const gradeOptions = useSchoolGradeOptions()
   const [students, setStudents] = useState<Student[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -71,7 +73,8 @@ export function SchoolGradesReportPage() {
   )
   const rows = useMemo(
     () => schoolGradeDistribution(students.filter((s) => inScope(s, scope)).map((s) => s.schoolGradeNow)),
-    [students, scope],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- toifa nomlari yuklangach qayta sanaladi
+    [students, scope, gradeOptions],
   )
   const total = rows.reduce((sum, r) => sum + r.count, 0)
   const unknown = rows.find((r) => r.grade == null)?.count ?? 0
@@ -81,7 +84,7 @@ export function SchoolGradesReportPage() {
   // u kartochka va jadvalda turadi, ustun bo'lib chizilsa sinflarni ezib qo'yardi.
   const chartData = rows
     .filter((r) => r.grade != null)
-    .map((r) => ({ name: r.grade === SCHOOL_GRADE_GRADUATED ? 'Bitirgan' : String(r.grade), label: r.label, count: r.count }))
+    .map((r) => ({ name: r.grade === SCHOOL_GRADE_GRADUATED ? 'Bitirgan' : r.grade! > SCHOOL_GRADE_GRADUATED ? r.label : String(r.grade), label: r.label, count: r.count }))
 
   return (
     <div>

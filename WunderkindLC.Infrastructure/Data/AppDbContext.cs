@@ -110,6 +110,27 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ActionReason> ActionReasons => Set<ActionReason>();
     public DbSet<MembershipReasonLog> MembershipReasonLogs => Set<MembershipReasonLog>();
     public DbSet<LeadSource> LeadSources => Set<LeadSource>();
+    // Olimpiada (Olympiad.cs, OlympiadModel.cs).
+    public DbSet<OlympiadSettings> OlympiadSettings => Set<OlympiadSettings>();
+    public DbSet<OlympiadChannel> OlympiadChannels => Set<OlympiadChannel>();
+    public DbSet<OlympiadBotUser> OlympiadBotUsers => Set<OlympiadBotUser>();
+    public DbSet<OlympiadParticipant> OlympiadParticipants => Set<OlympiadParticipant>();
+    public DbSet<OlympiadEvent> OlympiadEvents => Set<OlympiadEvent>();
+    public DbSet<OlympiadRegistration> OlympiadRegistrations => Set<OlympiadRegistration>();
+    public DbSet<OlympiadReminder> OlympiadReminders => Set<OlympiadReminder>();
+    public DbSet<OlympiadBroadcast> OlympiadBroadcasts => Set<OlympiadBroadcast>();
+    public DbSet<OlympiadDelivery> OlympiadDeliveries => Set<OlympiadDelivery>();
+    public DbSet<OlympiadTemplate> OlympiadTemplates => Set<OlympiadTemplate>();
+    public DbSet<OlympiadMediaCache> OlympiadMediaCache => Set<OlympiadMediaCache>();
+    // ⚠️ `EnableRetryOnFailure`: qo'lda tranzaksiya FAQAT execution strategy ichida.
+    public Task<T> InTransactionAsync<T>(
+        Func<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction, Task<T>> work, CancellationToken cancellationToken = default) =>
+        Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var tx = await Database.BeginTransactionAsync(cancellationToken);
+            return await work(tx);
+        });
+    public DbSet<SchoolGradeOption> SchoolGradeOptions => Set<SchoolGradeOption>();
 
     // Arxiv — o'chirilgan entity'larning JSON suratlari (ko'rish/tiklash uchun)
     public DbSet<ArchivedRecord> ArchivedRecords => Set<ArchivedRecord>();
@@ -719,6 +740,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         // Kod bo'yicha qidiruv (login) va cooldown/eskilarini bekor qilish (chat/user) tez ishlashi uchun.
         b.Entity<LoginOtpCode>().HasIndex(c => c.CodeHash).IsUnique();
         b.Entity<LoginOtpCode>().HasIndex(c => c.ChatId);
+        b.Entity<SchoolGradeOption>().HasIndex(o => o.Code).IsUnique();
         b.Entity<TelegramPhoneLogin>().HasKey(p => p.ChatId);
         b.Entity<TelegramPhoneLogin>().Property(p => p.ChatId).ValueGeneratedNever();
         b.Entity<TelegramPhoneLogin>().HasIndex(p => p.Phone);
@@ -1129,6 +1151,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         ConfigureHrTasks(b);
         ConfigureFinanceReports(b);
         ConfigureStoredSecrets(b);
+        OlympiadModel.Apply(b);
     }
 
     partial void ConfigureCrmMessaging(ModelBuilder b);   // Phase 2

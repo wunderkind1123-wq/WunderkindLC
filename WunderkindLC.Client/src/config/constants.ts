@@ -101,6 +101,8 @@ export const adminPermissions: AdminPermSection[] = [
       { key: 'marketing.content', label: 'Kontent' },
       { key: 'marketing.quality', label: 'Javob sifati' },
       { key: 'marketing.settings', label: 'Sozlamalar' },
+      { key: 'marketing.olympiad', label: 'Olimpiada' },
+      { key: 'marketing.olympiadCheckin', label: 'Olimpiada — kirishni belgilash' },
     ],
   },
   {

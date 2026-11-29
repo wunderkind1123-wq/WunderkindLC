@@ -1,3 +1,4 @@
+import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
 import { useState } from 'react'
 import {
   IconBook2,
@@ -51,6 +52,7 @@ export function ProfileCard({
   onPay: () => void
   onCall: () => void
 }) {
+  useSchoolGradeOptions()
   const [copied, setCopied] = useState(false)
   // Daftardan (`data`) — `student` faqat "Tahrirlash" bosilganda yuklanadi, ya'ni undan olinsa
   // raqam profil ochilganda ko'rinmasdi (importdagi o'quvchilarda `parentPhone` bo'sh). Tartib:

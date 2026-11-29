@@ -145,6 +145,7 @@ public sealed class CsrfMiddleware(RequestDelegate next)
     {
         "/api/auth/login",                  // hali autentifikatsiya yo'q
         "/api/auth/otp-login",              // hali autentifikatsiya yo'q
+        "/api/public/olympiad-scanner",     // Mini App: initData imzosi — dalil, cookie ishlatilmaydi
         "/api/auth/telegram-login",         // hali autentifikatsiya yo'q (Telegram imzosi — dalil)
         "/api/auth/refresh",                // access token eskirgan — csrf cookie ham eskirgan bo'lishi mumkin
                                             // (rt cookie o'zi cross-site forge'dan himoyalangan: Path cheklovi + HttpOnly)

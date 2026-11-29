@@ -410,6 +410,11 @@ builder.Services.AddHostedService<CareerBotService>();
 // (Mini App). Token bo'sh bo'lsa bot jim kutadi.
 builder.Services.AddSingleton<TeacherTelegramService>();
 builder.Services.AddHostedService<TeacherBotService>();
+// Olimpiada boti (.claude/rules/olympiad.md) — alohida token va xizmat.
+builder.Services.AddHttpClient("olympiad-telegram", c => c.Timeout = TimeSpan.FromSeconds(70));
+builder.Services.AddSingleton<WunderkindLC.Application.Olympiad.OlympiadTelegram>();
+builder.Services.AddHostedService<WunderkindLC.Application.Olympiad.OlympiadBotService>();
+builder.Services.AddHostedService<WunderkindLC.Application.Olympiad.OlympiadScheduler>();
 // TOPSHIRIQLAR (HR) — WunderkindLMS'dan 1:1 ko'chirilgan modul (docs/SPEC-hr-tasks.md, .claude/rules/hr-tasks.md).
 // Telegram va fayllar portlar orqasida (testlar soxtasini qo'yadi). Rejalashtiruvchi har 5 daqiqada uyg'onadi
 // (nusxa yaratish, ertalabki ro'yxat, muddat eslatmasi, kechki yakun); hr_job_runs har ishni kuniga BIR marta

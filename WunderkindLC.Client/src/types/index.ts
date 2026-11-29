@@ -603,6 +603,9 @@ export interface Lead {
   fullName: string
   gender: Gender
   birthDate: string
+  /** Yuboriladigan sinf/toifa (0 — tozalash); server javobida joriy qiymat `schoolGradeNow` da. */
+  schoolGrade?: number | null
+  schoolGradeNow?: number | null
   /** O'quvchining o'z telefon raqami */
   phone: string
   /** Otasining FISH */

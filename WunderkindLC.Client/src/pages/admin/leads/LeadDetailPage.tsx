@@ -1,3 +1,4 @@
+import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -177,6 +178,7 @@ export function LeadDetailPage() {
     }
   }, [id])
 
+  const gradeOptions = useSchoolGradeOptions()
   const entry = useLeadEntryForm(!!formLead, formLead)
   const { form, update, show, req } = entry
   const activity = useLeadActivity(lead?.id ?? null)
@@ -293,7 +295,8 @@ export function LeadDetailPage() {
     entry.setSaving(true)
     try {
       await updateLead(lead.id, form, entry.answers)
-      const next = { ...lead, ...form }
+      // Forma `schoolGradeNow` dan to'ladi — u ham yangilanmasa saqlangandan keyin eski sinf qaytib qolardi.
+      const next = { ...lead, ...form, schoolGradeNow: form.schoolGrade || null }
       setLead(next)
       setFormLead(next)
       setSavedAt(Date.now())
@@ -630,6 +633,18 @@ export function LeadDetailPage() {
               {show('birthDate') && (
                 <FieldRow label="Tug'ilgan kun" required={req('birthDate')}>
                   <Input type="date" value={form.birthDate} onChange={(e) => update('birthDate', e.target.value)} />
+                </FieldRow>
+              )}
+              {show('schoolGrade') && (
+                <FieldRow label="Sinf" required={req('schoolGrade')}>
+                  <Select value={form.schoolGrade ? String(form.schoolGrade) : ''} onChange={(e) => update('schoolGrade', Number(e.target.value))}>
+                    <option value="">— tanlanmagan —</option>
+                    {gradeOptions.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
                 </FieldRow>
               )}
               {show('phone') && (

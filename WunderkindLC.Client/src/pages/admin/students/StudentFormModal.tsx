@@ -1,3 +1,4 @@
+import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Upload, X, FileText, Loader2, Camera } from 'lucide-react'
 import type { Student } from '@/types'
@@ -15,7 +16,6 @@ import { randomPassword, cn, apiErrorMessage } from '@/lib/utils'
 import { StudentPhotoDialog } from './StudentPhotoDialog'
 import { PhoneDupeModal } from './PhoneDupeModal'
 import { findPhoneDupes, joinName, payloadFromStudent } from './studentFormModel'
-import { SCHOOL_GRADE_OPTIONS } from '@/lib/schoolGrades'
 import { localIsoDate } from '@/lib/localDate'
 
 interface Props {
@@ -51,6 +51,7 @@ const empty: StudentPayload = {
 }
 
 export function StudentFormModal({ open, onClose, onSubmit, initial }: Props) {
+  const gradeOptions = useSchoolGradeOptions()
   const [form, setForm] = useState<StudentPayload>(empty)
   const [groups, setGroups] = useState<Group[]>([])
   const [teachers, setTeachers] = useState<Teacher[]>([])
@@ -425,7 +426,7 @@ export function StudentFormModal({ open, onClose, onSubmit, initial }: Props) {
               onChange={(e) => update('schoolGrade', e.target.value ? Number(e.target.value) : 0)}
             >
               <option value="">— tanlanmagan —</option>
-              {SCHOOL_GRADE_OPTIONS.map((o) => (
+              {gradeOptions.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>

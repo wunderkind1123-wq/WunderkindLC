@@ -128,6 +128,7 @@ public static class AuditSections
         ["LeadForm"] = "leads",
         ["LevelTest"] = "leads",   // daraja testi (lid ishlab chiqaradi) — yaratish/tahrir/yoqish-o'chirish/o'chirish
         ["LeadStage"] = "leads",   // kanban ustunlari — voronka va CAPI bosqich nomiga tayanadi
+        ["SchoolGradeOption"] = "settings",
         ["LeadSource"] = "leads",  // lid manbalari — qayta nomlash eski lidlarni ham ko'chiradi
         // --- Marketing (Instagram AI agenti) ---
         // "Instagram" — BUTUN modulning yagona turi: akkauntni ulash/uzish, sozlamalar, kalit so'z
@@ -135,6 +136,11 @@ public static class AuditSections
         // `marketing` ruxsat kaliti bilan bir xil (`adminPermissions` da allaqachon bor).
         // ⚠️ Bu yozuvlarda TOKEN/SECRET hech qachon bo'lmaydi ("Maxfiy qiymat yozilmaydi" qoidasi),
         // shuningdek mijozning DM matni ham tarixga ko'chirilmaydi — faqat "kimga javob berildi".
+        ["olympiad_event"] = "marketing",
+        ["olympiad_registration"] = "marketing",
+        ["olympiad_participant"] = "marketing",
+        ["olympiad_broadcast"] = "marketing",
+        ["olympiad_settings"] = "marketing",
         ["Instagram"] = "marketing",
 
         ["Book"] = "books",

@@ -98,6 +98,7 @@ public class LeadsController(
             GroupId: group is null ? null : shown!.Value.GroupId,
             GroupName: group?.Name,
             TeacherId: string.IsNullOrWhiteSpace(group?.TeacherId) ? null : group!.TeacherId,
+            SchoolGradeNow: lead.SchoolGradeNow,
             TeacherName: string.IsNullOrWhiteSpace(group?.TeacherId) ? null : ctx.TeacherNames.GetValueOrDefault(group!.TeacherId),
             // KURS DARAJASI — lidda saqlangan qiymat USTUN (ko'chirilgan/qo'lda belgilangan),
             // bo'sh bo'lsa avvalgidek daraja testi natijasi (`Lead.Level` izohiga qarang).
@@ -239,6 +240,25 @@ public class LeadsController(
         return new TrialContext(trials, groups, teacherNames, courseNames, levelByLead);
     }
 
+    private const string UnknownGradeMessage = "Tanlangan sinf ro'yxatda yo'q — sahifani yangilab qayta tanlang";
+
+    /// <summary>Sinf/toifa: <c>null</c> — tegilmaydi, 0 — tozalash; joriy o'quv yiliga bog'lanadi (o'quvchidagi kabi).</summary>
+    private async Task<bool> ApplySchoolGradeAsync(Lead lead, int? grade)
+    {
+        if (grade is null) return true;
+        if (grade == 0)
+        {
+            lead.SchoolGrade = null;
+            lead.SchoolGradeYear = null;
+            return true;
+        }
+        if (!SchoolGrades.IsValid(grade.Value) && !await db.SchoolGradeOptions.AnyAsync(o => o.Code == grade.Value))
+            return false;
+        lead.SchoolGrade = grade;
+        lead.SchoolGradeYear = SchoolGrades.AcademicYear(AppClock.Today);
+        return true;
+    }
+
     /// <summary>
     /// KURS ustuni: lidning kursi (<c>InterestSubject</c> — odatda kurs NOMI; eski yozuvlarda kurs
     /// id'si bo'lsa nomiga aylantiriladi, `Stats` dagi bilan bir xil konvensiya), bo'sh bo'lsa —
@@ -292,6 +312,7 @@ public class LeadsController(
             // CALL CENTER sahifasidan kiritilgan (qo'ng'iroq qilgan) lid — navbatda; «Buyurtmalar»dan — markazga kelgan.
             InCallCenter = p.CallCenter,
         };
+        if (!await ApplySchoolGradeAsync(lead, p.SchoolGrade)) return BadRequest(new { message = UnknownGradeMessage });
         // ⚠️ Tekshiruv `db.Leads.Add` dan OLDIN: rad etilgan lid kontekstda osilib qolmasin.
         // Yaratishda javoblar lug'ati BO'SH bo'lsa ham uzatiladi (null EMAS) — ya'ni majburiy
         // qo'shimcha savol chindan tekshiriladi (tahrirlashdagi "tegilmadi" holati bu yerda yo'q).
@@ -451,6 +472,7 @@ public class LeadsController(
         lead.Note = p.Note;
         if (p.Source is not null) lead.Source = p.Source;
         if (p.InterestSubject is not null) lead.InterestSubject = p.InterestSubject;
+        if (!await ApplySchoolGradeAsync(lead, p.SchoolGrade)) return BadRequest(new { message = UnknownGradeMessage });
 
         // «Lid kiritish formasi» qoidalari tahrirlashda ham amal qiladi — aks holda majburiy
         // maydon bir marta to'ldirilib, keyin tahrirlashda bo'shatib yuborilardi.

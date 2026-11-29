@@ -100,6 +100,8 @@ services:
       Career__MiniAppUrl: "${CAREER_MINIAPP_URL:-}"
       # O'qituvchi boti (o'qituvchi paneli Mini App'i; ALOHIDA bot, token MAXFIY).
       TeacherBot__BotToken: "${TEACHER_BOT_TOKEN:-}"
+      # Olimpiada boti (alohida token; filiallarga berilmaydi)
+      Olympiad__BotToken: "${OLYMPIAD_BOT_TOKEN:-}"
       # Google service account JSON (MAXFIY, bir qatorli). Push 2026-10 da olib tashlandi — kalit endi
       # faqat yuz bilan kirishdagi Play Integrity tekshiruvining ZAXIRA kaliti (PLAY_INTEGRITY_SA_JSON bo'sh bo'lsa):
       Fcm__ServiceAccountJson: "${FCM_SERVICE_ACCOUNT_JSON:-}"
