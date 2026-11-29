@@ -174,4 +174,44 @@ public class PhoneEditGateTests
         Assert.Contains($"&& !AdminPermAttribute.HasFullAccess(User, \"{section}\"))", src);
         Assert.Contains("message = PhoneForbiddenMessage", src);
     }
+
+    /// <summary>2026-11-30: ilgari login/parol bilan ulangan chatlarda (prod'da 15 ustozning hammasi) kontakt tugmasi YO'Q edi —
+    /// ular parolsiz kirishga o'ta olmasdi. Endi raqami tasdiqlanmagan ulangan chatga ham tugma; superadminga — yo'q.</summary>
+    [Theory]
+    [InlineData("teacher", false, true)]
+    [InlineData("student", false, true)]
+    [InlineData(Roles.Staff, false, true)]
+    [InlineData(Roles.SuperAdmin, false, false)]
+    [InlineData("teacher", true, false)]
+    [InlineData("none", false, false)]
+    public async Task Ulangan_chatga_raqam_tugmasi_faqat_tasdiqlanmagan_va_superadmin_emas(string who, bool verified, bool expected)
+    {
+        using var db = TestDb.Sqlite();
+        var ctx = db.Context;
+        const long chat = 777;
+        if (who == "teacher") ctx.TelegramRegistrations.Add(new TelegramRegistration { ChatId = chat, TeacherId = "t1" });
+        else if (who == "student") ctx.TelegramRegistrations.Add(new TelegramRegistration { ChatId = chat, StudentId = "s1" });
+        else if (who != "none")
+        {
+            var u = new AppUser { FullName = "X", Email = "x", Role = who };
+            ctx.Users.Add(u);
+            ctx.TelegramRegistrations.Add(new TelegramRegistration { ChatId = chat, UserId = u.Id });
+        }
+        if (verified) ctx.TelegramPhoneLogins.Add(new TelegramPhoneLogin { ChatId = chat, Phone = "998901112233" });
+        ctx.SaveChanges();
+        Assert.Equal(expected, await TelegramBotService.NeedsPhoneButtonAsync(ctx, chat, default));
+    }
+
+    [Fact]
+    public void Raqam_tugmasi_klaviaturada_ENG_TEPADA_request_contact_bilan()
+    {
+        using var with = JsonDocument.Parse(JsonSerializer.Serialize(
+            TelegramBotService.RegisteredKeyboard(books: false, panel: true, askPhone: true)));
+        var first = with.RootElement.GetProperty("keyboard")[0][0];
+        Assert.Equal(TelegramBotService.ContactButtonText, first.GetProperty("text").GetString());
+        Assert.True(first.GetProperty("request_contact").GetBoolean());
+
+        var without = JsonSerializer.Serialize(TelegramBotService.RegisteredKeyboard(books: false, panel: true));
+        Assert.DoesNotContain("request_contact", without);
+    }
 }

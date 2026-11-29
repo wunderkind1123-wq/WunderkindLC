@@ -39,7 +39,7 @@ public static class TelegramLinkFlow
                     : o.Students.Count + o.Teachers.Count > 0 || o.Staff is not null
                         ? "✅ Bu chat allaqachon ulangan — markaz xabarlari shu yerga keladi."
                         : "ℹ️ Bu akkauntda botga ulanadigan o'quvchi yoki xodim topilmadi.";
-                await telegram.SendMessageAsync(chatId, text, TelegramBotService.RegisteredKeyboard(books, panel: true), ct);
+                await telegram.SendMessageAsync(chatId, text, TelegramBotService.RegisteredKeyboard(books, panel: true, askPhone: await TelegramBotService.NeedsPhoneButtonAsync(db, chatId, ct)), ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

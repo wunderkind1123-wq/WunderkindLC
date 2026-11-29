@@ -263,6 +263,10 @@ Migratsiya `AddTelegramPhoneLogin`. Qoida — `PhoneLogin` (sof/so'rov), testlar
   qo'shsangiz — `DetachOldNumberAsync`/`PruneStaleAsync` va `RevokeAllForUserAsync`.
 - ⚠️ Huquq KIRISH paytida tekshiriladi: keyin muzlatilgan o'quvchining ochiq sessiyasi o'zi tugamaydi.
 - Klaviaturadagi «📱 Panel» — ODDIY matn (web_app klaviaturadan initData bermaydi); bot inline tugma beradi.
+- ⚠️ **ULANGAN chatga ham kontakt tugmasi (2026-11-30):** ilgari tugma faqat ulanmagan chatda edi — login/parol bilan
+  ulangan chatlar (prod'da 15 ustozning HAMMASI) parolsiz kirishga o'ta olmasdi. Endi `RegisteredKeyboard(askPhone)`:
+  `TelegramBotService.NeedsPhoneButtonAsync` — `TelegramPhoneLogins` da chat yo'q VA chat faqat superadmin(lar)ga ulangan
+  EMAS. Ulangan chat klaviaturasi faqat `LinkedKeyboardAsync`/`NeedsPhoneButtonAsync` orqali quriladi (yangi joy qo'shsangiz ham).
 - Filiallar: notanish chatning kontaktini asosiy nusxa raqami bor filialga uzatadi (`knows-phone`, POST).
 - O'tish davri: login/parol ham ishlaydi (2–4 hafta), keyin alohida ish sifatida olib tashlanadi.
 - §5 dagi yuz tekshiruvi bu yo'lda ham so'ralmaydi (`deviceId` yo'q).

@@ -388,7 +388,7 @@ public class TelegramBotService(
             {
                 await LogInAsync(chatId, text, ct);
                 // Tanilmagan matn — jim qolmaymiz: «📱 Panel» yo'riqnomasi.
-                await SendAsync(chatId, StartHintText, RegisteredKeyboard(await BookSalesEnabledAsync(db, ct), panel: true), ct);
+                await SendAsync(chatId, StartHintText, await LinkedKeyboardAsync(db, chatId, ct), ct);
             }
         }
     }
@@ -635,7 +635,7 @@ public class TelegramBotService(
                 var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
                 await SendAsync(chatId,
                     "✅ Rahmat! Endi pastdagi tugmalardan foydalanishingiz mumkin.",
-                    RegisteredKeyboard(await BookSalesEnabledAsync(db, ct), panel: true), ct);
+                    await LinkedKeyboardAsync(db, chatId, ct), ct);
             }
         }
         else if (IsLegacyOnlineTestCallback(data))
@@ -768,13 +768,15 @@ public class TelegramBotService(
                 var books = await BookSalesEnabledAsync(db, ct);
                 var isTeacher = await IsTeacherChatAsync(db, chatId, ct);
                 var isStudent = await IsStudentChatAsync(db, chatId, ct);
+                var askPhone = await NeedsPhoneButtonAsync(db, chatId, ct);
                 await SendAsync(chatId,
                     "Assalomu alaykum! 👋\n\nPastdagi tugmalardan foydalaning:\n"
+                    + (askPhone ? $"• {ContactButtonText} — bir marta bosing, keyin Panel parolsiz ochiladi\n" : "")
                     + (isTeacher || isStudent ? PanelGreetingLine(isTeacher, isStudent) : $"• {PanelButtonText} — tizimga kirish\n")
                     + $"• {OtpButtonText} — tizimga kirish uchun bir martalik kod\n"
                     + (books ? $"• {BookShopBotService.BooksButtonText} — sotuvdagi kitoblarga buyurtma\n" : "")
                     + $"• {SupportButtonText} — administratorga savol",
-                    RegisteredKeyboard(books, panel: true), ct);
+                    RegisteredKeyboard(books, panel: true, askPhone), ct);
                 return;
             }
         }
@@ -1112,10 +1114,13 @@ public class TelegramBotService(
     /// <summary>Botga ULANGAN foydalanuvchi klaviaturasi: bir martalik
     /// kirish kodi → (yoqilgan bo'lsa) KITOB SOTIB OLISH → adminga murojaat.
     /// Ro'yxatdan o'tish tugagach (va ro'yxatdan o'tgan foydalanuvchi /start bosganda) o'rnatiladi.</summary>
-    public static object RegisteredKeyboard(bool books = true, bool panel = false)
+    public static object RegisteredKeyboard(bool books = true, bool panel = false, bool askPhone = false)
     {
         var rows = new List<object[]>();
-        // O'qituvchi yoki o'quvchi/ota-onaga — BITTA «📱 Panel» tugmasi ENG TEPADA; portalni rol tanlaydi.
+        // Raqami hali tasdiqlanmagan ulangan chat (ilgari login/parol bilan ulangan ustoz, o'quvchi, ota-ona) —
+        // parolsiz kirish uchun kontakt tugmasi ENG TEPADA (2026-11-30, egasi: "raqam yuboradigan tugma yo'q").
+        if (askPhone) rows.Add(new object[] { new { text = ContactButtonText, request_contact = true } });
+        // O'qituvchi yoki o'quvchi/ota-onaga — BITTA «📱 Panel» tugmasi; portalni rol tanlaydi.
         // ⚠️ ODDIY matn tugmasi: klaviaturadagi web_app tugmasi initData bermaydi (parolsiz kirib bo'lmasdi) — bosilsa
         // bot inline «📱 Panelni ochish» beradi.
         if (panel) rows.Add(new object[] { new { text = PanelButtonText } });
@@ -1194,6 +1199,26 @@ public class TelegramBotService(
         return ids.Count > 0 && await db.Students.AnyAsync(s => ids.Contains(s.Id) && !s.IsArchived, ct);
     }
 
+    /// <summary>Ulangan chat klaviaturasi: kitob sozlamasi + «📱 Raqamimni yuborish» (kerak bo'lsa) bilan.</summary>
+    public static async Task<object> LinkedKeyboardAsync(IAppDbContext db, long chatId, CancellationToken ct) =>
+        RegisteredKeyboard(await BookSalesEnabledAsync(db, ct), panel: true, askPhone: await NeedsPhoneButtonAsync(db, chatId, ct));
+
+    /// <summary>Ulangan chatga kontakt tugmasi kerakmi: raqam hali TASDIQLANMAGAN (<c>TelegramPhoneLogins</c> yo'q) va chat
+    /// faqat superadmin(lar)ga ulangan EMAS — superadmin parolsiz kirmaydi (<see cref="Messaging.PhoneLogin"/>), unga tugma
+    /// foyda bermasdi.</summary>
+    public static async Task<bool> NeedsPhoneButtonAsync(IAppDbContext db, long chatId, CancellationToken ct)
+    {
+        if (await db.TelegramPhoneLogins.AnyAsync(p => p.ChatId == chatId, ct)) return false;
+        var regs = await db.TelegramRegistrations.AsNoTracking()
+            .Where(r => r.ChatId == chatId)
+            .Select(r => new { r.StudentId, r.TeacherId, r.UserId })
+            .ToListAsync(ct);
+        if (regs.Count == 0) return false;
+        if (regs.Any(r => !string.IsNullOrEmpty(r.StudentId) || !string.IsNullOrEmpty(r.TeacherId))) return true;
+        var userIds = regs.Where(r => !string.IsNullOrEmpty(r.UserId)).Select(r => r.UserId!).ToList();
+        return await db.Users.AnyAsync(u => userIds.Contains(u.Id) && u.Role != "superadmin", ct);
+    }
+
     /// <summary>Kitoblar sotuvi botda yoqilganmi (Sozlamalar → Kitoblar sotuvi).</summary>
     private static async Task<bool> BookSalesEnabledAsync(IAppDbContext db, CancellationToken ct) =>
         (await db.CenterMeta.AsNoTracking().FirstOrDefaultAsync(ct))?.BookSalesEnabled ?? true;
@@ -1213,7 +1238,7 @@ public class TelegramBotService(
         var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
         var registered = await db.TelegramRegistrations.AnyAsync(r => r.ChatId == chatId, ct);
         var keyboard = registered
-            ? RegisteredKeyboard(await BookSalesEnabledAsync(db, ct), panel: true)
+            ? await LinkedKeyboardAsync(db, chatId, ct)
             : StartKeyboard();
         await SendAsync(chatId, LegacyTestRemovedText, keyboard, ct);
     }
