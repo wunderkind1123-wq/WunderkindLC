@@ -195,6 +195,8 @@ public static class AuditSections
         // qoidasi yaratish/tahrir/o'chirish; "MessageTemplate" — qo'lda yoziladigan shablonlar.
         ["Broadcast"] = "messages",
         ["AutoMessageRule"] = "messages",
+        // Ustozlarga avtoxabarlar sozlamasi (Sozlamalar → Avtoxabarlar → Ustozlar, 2026-11-30).
+        ["OperationalMessageSetting"] = "messages",
         ["MessageTemplate"] = "messages",
         // "StudentAchievement" — o'quvchi yutug'i (IELTS/CEFR/sertifikat) qo'shish/tahrir/o'chirish/tabrik.
         ["StudentAchievement"] = "students",

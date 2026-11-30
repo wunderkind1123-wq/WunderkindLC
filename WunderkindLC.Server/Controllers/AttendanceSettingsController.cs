@@ -28,9 +28,12 @@ public class AttendanceSettingsController(AppDbContext db, AuditService audit) :
     [HttpPut]
     public async Task<ActionResult<AttendanceSettingsDto>> Save(AttendanceSettingsDto req)
     {
+        // 2026-11-30: ustozga eslatma daqiqalari — Avtoxabarlar → Ustozlar (TeacherMessageSettings). Bu yerda
+        // tekshirilmaydi va O'ZGARTIRILMAYDI (pastda eski qiymat qaytariladi) — muddat kamaytirilsa eski eslatma
+        // daqiqasi saqlashni to'xtatmasin.
         var dto = req with
         {
-            ReminderMinutes = req.ReminderMinutes ?? [],
+            ReminderMinutes = [],
             AbsentNoticeApproval = (req.AbsentNoticeApproval ?? "").Trim(),
             Warnings = null,
         };
@@ -44,7 +47,9 @@ public class AttendanceSettingsController(AppDbContext db, AuditService audit) :
             db.CenterMeta.Add(meta);
         }
         // «since» vaqtlari shu yerda qo'yiladi: jarima/eslatma/eskalatsiya yoqilishidan OLDINGI darslarga tegmaydi.
+        var keepReminders = meta.AttendanceReminderMinutes;
         AttendanceSettingsRules.Apply(meta, dto, AppClock.Now);
+        meta.AttendanceReminderMinutes = keepReminders;
         SettingsAudit.Record<CenterMeta>(audit, db.ChangeTracker, "Davomat intizomi",
             withValues: true, labels: AttendanceSettingsRules.AuditLabels);
         await db.SaveChangesAsync();

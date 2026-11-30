@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using WunderkindLC.Application.Services;
 using WunderkindLC.Domain;
 
 namespace WunderkindLC.Application.HrTasks;
@@ -336,7 +337,12 @@ public sealed partial class HrTasksService
             logger.LogWarning(ex, "HR: ovozli izoh fayli o'qilmadi {Path}", firstVoice?.FilePath);
         }
         foreach (var (employee, batch) in perEmployee)
-            await SendToUserAsync(employee.UserId, HrTasksTexts.AssignedMany(batch.Count, [.. batch.Select(t => t.Title)]), ct, voice);
+        {
+            // LC (2026-11-30): ustozga — «Yangi topshiriq» sozlamasi bo'yicha.
+            var (allowed, heading) = await TeacherGateAsync(employee.UserId, TeacherMessageCatalog.TaskNew, ct);
+            if (!allowed) continue;
+            await SendToUserAsync(employee.UserId, HrTasksTexts.AssignedMany(batch.Count, [.. batch.Select(t => t.Title)], heading), ct, voice);
+        }
 
         return new HrBatchResultDto(created.Count, skipped, [.. created.Select(t => t.Id)], null);
     }
@@ -384,7 +390,12 @@ public sealed partial class HrTasksService
             await RecordLeadTaskChangeAsync(task, LeadTaskChange.Returned, await PanelActorNameAsync(panel, ct), panel.Actor.UserId, ct);
             await db.SaveChangesAsync(ct);
             var userId = await db.HrEmployees.Where(e => e.Id == task.EmployeeId).Select(e => e.UserId).FirstOrDefaultAsync(ct);
-            if (userId is not null) await SendToUserAsync(userId, HrTasksTexts.Returned(task.Title, task.DirectorComment), ct);
+            if (userId is not null)
+            {
+                // LC (2026-11-30): ustozga — «Topshiriq qaytarildi» sozlamasi bo'yicha.
+                var (allowed, heading) = await TeacherGateAsync(userId, TeacherMessageCatalog.TaskReturned, ct);
+                if (allowed) await SendToUserAsync(userId, HrTasksTexts.Returned(task.Title, task.DirectorComment, heading), ct);
+            }
         }
         return await TaskDtoAsync(task, ct);
     }

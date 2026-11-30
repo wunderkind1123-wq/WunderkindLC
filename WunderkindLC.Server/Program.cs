@@ -372,6 +372,8 @@ if (!WunderkindLC.Application.Services.ImportMode.Enabled)
     builder.Services.AddHostedService<WunderkindLC.Application.Services.CustomReminderService>();
     // Tug'ilgan kun tabrigi (09:00 Toshkent; "birthday" qoidasi bo'lsa — kabinet + Telegram).
     builder.Services.AddHostedService<WunderkindLC.Application.Services.BirthdayGreetingService>();
+    // Ustozlarga qarzdor o'quvchilar ro'yxati (summasiz; Avtoxabarlar → Ustozlar, standart o'chiq).
+    builder.Services.AddHostedService<WunderkindLC.Application.Services.TeacherDebtorsService>();
     // (Sinov darsi eslatmasi — lidga SMS edi; SMS kanali bilan birga 2026-10 da olib tashlandi.)
 }
 // Kunlik avtomatik backup — markaz ma'lumotlarini JSON qilib Telegram orqali adminga (jadval CenterMeta'da).
@@ -900,6 +902,18 @@ try
 catch (Exception ex)
 {
     app.Logger.LogWarning(ex, "[seed] Topshiriqlar (HR) sozlamalari qo'shilmadi (migratsiya qo'llanmagan bo'lsa normal)");
+}
+
+// Ustozlarga avtoxabarlar (2026-11-30): har xabar turi uchun sozlama qatori — yo'q bo'lsa ESKI sozlamalardan
+// («Davomat intizomi» eslatmalari, «Topshiriqlar → Sozlamalar» ro'yxatlari) bir marta ko'chiriladi. IDEMPOTENT.
+try
+{
+    if (await WunderkindLC.Application.Services.TeacherMessageSettings.EnsureRowsAsync(db) is var tmAdded and > 0)
+        app.Logger.LogInformation("[seed] Ustozlarga avtoxabarlar: {Count} ta sozlama qo'shildi", tmAdded);
+}
+catch (Exception ex)
+{
+    app.Logger.LogWarning(ex, "[seed] Ustozlarga avtoxabarlar sozlamalari qo'shilmadi (migratsiya qo'llanmagan bo'lsa normal)");
 }
 
 // KPI: rol QOIDALARI (Excel konstantalari) va kunlik CHEKLIST shablonlari.

@@ -86,6 +86,13 @@ public static class AttendanceDiscipline
         return text;
     }
 
+    /// <summary>The fine line appended to a reminder ("" when the per-lesson fine is off). 2026-11-30: the reminder's
+    /// own text is configurable (Avtoxabarlar → Ustozlar), this line stays automatic.</summary>
+    public static string FineWarning(DateTime deadline, bool fineEnabled, decimal fineAmount) =>
+        fineEnabled && fineAmount > 0
+            ? $"\n{deadline:HH:mm} gacha olinmasa {AuditService.Money(fineAmount)} so'm jarima yoziladi."
+            : "";
+
     /// <summary>Fine notice to the teacher.</summary>
     public static string FineText(string date, string groupName, DateTime deadline, decimal amount) =>
         $"❗️ {Dmy(date)} — {groupName}: davomat {deadline:HH:mm} gacha olinmadi. {AuditService.Money(amount)} so'm jarima yozildi. "

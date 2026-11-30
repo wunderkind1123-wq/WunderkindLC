@@ -207,6 +207,9 @@ public static class HrJobs
     public const string Morning = "morning";
     /// <summary>LC: 16:00 dagi «bajarilmaganlar» ro'yxati (`.claude/rules/hr-tasks.md` §11).</summary>
     public const string Afternoon = "afternoon";
+    /// <summary>LC (2026-11-30): ustozlarning ro'yxatlari — o'z vaqti bilan (Avtoxabarlar → Ustozlar).</summary>
+    public const string MorningTeachers = "morning_teachers";
+    public const string AfternoonTeachers = "afternoon_teachers";
     public const string Digest = "digest";
     public const string CloseOverdue = "close_overdue";
     public const string CleanDrafts = "clean_drafts";

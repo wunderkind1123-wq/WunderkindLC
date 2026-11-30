@@ -266,8 +266,31 @@ public class HrTasksJobsTests
         await kit.TaskAsync(teacher.Employee!.Id, At(2039, 3, 7, 18), title: "Dars rejasi");
         await kit.TaskAsync(staff.Employee!.Id, At(2039, 3, 7, 18), title: "Hisobot");
 
-        Assert.Equal(2, await kit.Service().SendMorningListsAsync(new DateOnly(2039, 3, 7), At(2039, 3, 7, 7, 30)));
+        // 2026-11-30: xodimlar ro'yxati va ustozlar ro'yxati — alohida ishlar (Avtoxabarlar → Ustozlar).
+        Assert.Equal(1, await kit.Service().SendMorningListsAsync(new DateOnly(2039, 3, 7), At(2039, 3, 7, 7, 30)));
+        Assert.Equal(1, await kit.Service().SendTeacherMorningListsAsync(new DateOnly(2039, 3, 7), At(2039, 3, 7, 7, 30)));
         Assert.EndsWith("/" + HrTasksService.MyTasksTeacherPath, kit.Sender.Messages.Single(m => m.Chat == teacher.Chat).Url);
         Assert.EndsWith("/" + HrTasksService.MyTasksPanelPath, kit.Sender.Messages.Single(m => m.Chat == staff.Chat).Url);
+    }
+
+    [Fact]
+    public async Task Ustoz_royxati_ozi_sozlamasi_bilan_ochirilsa_ketmaydi_xodimniki_ketadi()
+    {
+        using var kit = new HrTasksKit();
+        var teacher = await kit.PersonAsync(Roles.Teacher, telegram: true);
+        var staff = await kit.PersonAsync(Roles.Staff, telegram: true);
+        await kit.TaskAsync(teacher.Employee!.Id, At(2039, 3, 8, 18), title: "Dars rejasi");
+        await kit.TaskAsync(staff.Employee!.Id, At(2039, 3, 8, 18), title: "Hisobot");
+        using (var db = kit.NewContext())
+        {
+            db.OperationalMessageSettings.Add(WunderkindLC.Application.Services.TeacherMessageSettings.ToRow(
+                WunderkindLC.Application.Services.TeacherMessageCatalog.TasksMorning, false, ["07:30"], [], [], "", DateTime.Now, "test"));
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(0, await kit.Service().SendTeacherMorningListsAsync(new DateOnly(2039, 3, 8), At(2039, 3, 8, 7, 30)));
+        Assert.Equal(1, await kit.Service().SendMorningListsAsync(new DateOnly(2039, 3, 8), At(2039, 3, 8, 7, 30)));
+        Assert.Single(kit.Sender.Messages);
+        Assert.Equal(staff.Chat, kit.Sender.Messages.Single().Chat);
     }
 }

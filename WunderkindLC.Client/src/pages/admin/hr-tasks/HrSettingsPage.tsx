@@ -203,6 +203,11 @@ function SettingsForm({
       <div className="mb-4">
         <h2 className="font-semibold text-slate-800">HR sozlamalari</h2>
         <p className="text-sm text-slate-400">Kechki yig‘ma xabar, ertalabki ro‘yxat va eslatmalar</p>
+        {/* 2026-11-30: ro'yxat va eslatma kalitlari endi faqat XODIMLARGA; ustozlarniki — Avtoxabarlar → Ustozlar. */}
+        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Ertalabki/kunduzgi ro‘yxat va eslatmalar bu yerda faqat <b>xodimlar</b> uchun. Ustozlarga ketadigan topshiriq
+          xabarlari — <b>Sozlamalar → Avtoxabarlar → Ustozlar</b>.
+        </p>
       </div>
       <form
         className="space-y-5"

@@ -23,11 +23,14 @@ public sealed partial class HrTasksService
             var chats = await ChatsAsync([userId], ct);
             if (!chats.TryGetValue(userId, out var chatIds)) return 0;
             var role = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.Role).FirstOrDefaultAsync(ct);
+            // LC (2026-11-30): ustozga — «Yangi topshiriq» sozlamasi (o'chiq bo'lsa yuborilmaydi, sarlavha ustozniki).
+            var (allowed, heading) = await TeacherGateAsync(userId, Services.TeacherMessageCatalog.TaskNew, ct);
+            if (!allowed) return 0;
             giverName ??= string.IsNullOrEmpty(task.CreatedBy) ? "Tizim"
                 : await db.Users.AsNoTracking().Where(u => u.Id == task.CreatedBy).Select(u => u.FullName).FirstOrDefaultAsync(ct) ?? "Rahbar";
             var attachments = await db.HrTaskAttachments.AsNoTracking().Where(a => a.TaskId == task.Id)
                 .OrderBy(a => a.CreatedAt).ToListAsync(ct);
-            var html = HrTasksTexts.AssignedFull(task.Title, task.Description, task.DueAt, tz, giverName, attachments.Count);
+            var html = HrTasksTexts.AssignedFull(task.Title, task.Description, task.DueAt, tz, giverName, attachments.Count, heading);
 
             // read each file ONCE, send to every chat of the user
             var blobs = new List<(HrTaskAttachment Meta, byte[] Bytes)>();

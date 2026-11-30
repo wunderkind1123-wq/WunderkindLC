@@ -230,13 +230,13 @@ public static class HrTasksTexts
     /// The morning list: overdue tasks first in a red section (Telegram cannot colour text —
     /// 🔴 + bold + own section), then today's. Empty string = nothing to send.
     /// </summary>
-    public static string Morning(IReadOnlyList<HrDigestTask> tasks, TimeZoneInfo tz, DateTimeOffset? now) =>
-        OpenList("🌅 <b>Bugungi topshiriqlar</b>", tasks, tz, now);
+    public static string Morning(IReadOnlyList<HrDigestTask> tasks, TimeZoneInfo tz, DateTimeOffset? now, string? heading = null) =>
+        OpenList(heading ?? "🌅 <b>Bugungi topshiriqlar</b>", tasks, tz, now);
 
     /// <summary>LC: kunduzgi (16:00) «hali bajarilmagan» ro'yxat — ertalabki bilan bir xil ko'rinish (§11).</summary>
-    public static string Afternoon(IReadOnlyList<HrDigestTask> tasks, TimeZoneInfo tz, DateTimeOffset now)
+    public static string Afternoon(IReadOnlyList<HrDigestTask> tasks, TimeZoneInfo tz, DateTimeOffset now, string? heading = null)
     {
-        var body = OpenList($"🕓 <b>Hali bajarilmagan topshiriqlar — {tasks.Count} ta</b>", tasks, tz, now);
+        var body = OpenList(heading ?? $"🕓 <b>Hali bajarilmagan topshiriqlar — {tasks.Count} ta</b>", tasks, tz, now);
         return body.Length == 0 ? "" : body + "\n\nBajarganlaringizni natijasi bilan yoping.";
     }
 
@@ -281,12 +281,12 @@ public static class HrTasksTexts
     /// LC: MUDDAT KELDI (egasi, 2026-11-10: «deadline kelsa botdan xabar borsin») — LMS'da faqat oldindan eslatma bor edi.
     /// Muddati hozirgina tugagan, hali bajarilmagan topshiriqlar — xodimga bitta xabar.
     /// </summary>
-    public static string DueNow(IReadOnlyList<string> titles)
+    public static string DueNow(IReadOnlyList<string> titles, string? heading = null)
     {
         if (titles.Count == 0) return "";
         var lines = new List<string>
         {
-            titles.Count == 1 ? "⌛ <b>Topshiriq muddati keldi</b> — hali bajarilmagan:" : $"⌛ <b>{titles.Count} ta topshiriq muddati keldi</b> — hali bajarilmagan:",
+            heading ?? (titles.Count == 1 ? "⌛ <b>Topshiriq muddati keldi</b> — hali bajarilmagan:" : $"⌛ <b>{titles.Count} ta topshiriq muddati keldi</b> — hali bajarilmagan:"),
         };
         var shown = titles.Take(MaxReminderLines).ToList();
         lines.AddRange(shown.Select(t => $"• {Escape(t)}"));
@@ -297,11 +297,11 @@ public static class HrTasksTexts
         return string.Join("\n", lines);
     }
 
-    public static string Reminder(IReadOnlyList<(string Title, int RemainingMinutes)> items)
+    public static string Reminder(IReadOnlyList<(string Title, int RemainingMinutes)> items, Func<string, string>? heading = null)
     {
         if (items.Count == 0) return "";
         var lead = items.Min(i => i.RemainingMinutes);
-        var lines = new List<string> { $"⏰ {HumanOffset(lead)}dan keyin muddati tugaydi:" };
+        var lines = new List<string> { heading?.Invoke(HumanOffset(lead)) ?? $"⏰ {HumanOffset(lead)}dan keyin muddati tugaydi:" };
         var shown = items.Take(MaxReminderLines).ToList();
         lines.AddRange(shown.Select(i => $"• {Escape(i.Title)}"));
         var rest = items.Count - shown.Count;
@@ -315,9 +315,9 @@ public static class HrTasksTexts
     /// this one (<see cref="HrTaskAck"/>).
     /// </summary>
     public static string AssignedFull(string title, string? description, DateTimeOffset dueAt, TimeZoneInfo tz,
-        string giverName, int attachmentCount)
+        string giverName, int attachmentCount, string? heading = null)
     {
-        var sb = new System.Text.StringBuilder("🆕 <b>Sizga yangi topshiriq</b>\n\n");
+        var sb = new System.Text.StringBuilder((heading ?? "🆕 <b>Sizga yangi topshiriq</b>") + "\n\n");
         sb.Append("<b>").Append(Escape(title)).Append("</b>\n");
         if (!string.IsNullOrWhiteSpace(description))
         {
@@ -341,11 +341,11 @@ public static class HrTasksTexts
         + Escape(string.Join("", itemTexts).TrimEnd());
 
     /// <summary>A batch — ONE message per employee (old notifier._batch_text).</summary>
-    public static string AssignedMany(int count, IReadOnlyList<string> titles)
+    public static string AssignedMany(int count, IReadOnlyList<string> titles, string? heading = null)
     {
-        var head = count == 1
+        var head = heading ?? (count == 1
             ? "🆕 <b>Sizga yangi topshiriq berildi</b>"
-            : $"🆕 <b>Sizga {count} ta yangi topshiriq berildi</b>";
+            : $"🆕 <b>Sizga {count} ta yangi topshiriq berildi</b>");
         var lines = new List<string> { head, "" };
         var shown = titles.Take(HrLimits.MaxEventTitles).ToList();
         lines.AddRange(shown.Select((t, i) => $"{i + 1}. {Escape(t)}"));
@@ -356,9 +356,9 @@ public static class HrTasksTexts
     }
 
     /// <summary>A returned task (old notifier._returned_text).</summary>
-    public static string Returned(string title, string? comment)
+    public static string Returned(string title, string? comment, string? heading = null)
     {
         var note = string.IsNullOrEmpty(comment) ? "" : $"\n\n💬 {Escape(comment)}";
-        return "↩️ <b>Topshiriq qaytarildi</b>\n\n" + $"{Escape(title)}{note}\n\n" + "Iltimos, qaytadan bajaring.";
+        return (heading ?? "↩️ <b>Topshiriq qaytarildi</b>") + "\n\n" + $"{Escape(title)}{note}\n\n" + "Iltimos, qaytadan bajaring.";
     }
 }

@@ -47,6 +47,9 @@ public class AutoMessageService(
         string? eventKey = null, string? sourceId = null, string? onlyRuleId = null, string? attachmentId = null)
     {
         var queued = 0;
+        // 2026-11-30: guruh USTOZIGA «yangi o'quvchi qo'shildi» — o'z sozlamasi (Avtoxabarlar → Ustozlar), qoidalardan mustaqil.
+        if (trigger == AutoMessageTriggers.StudentAdded && group is not null)
+            await TeacherEventMessages.StudentAddedAsync(db, telegram, s, group, ct);
         try
         {
             if (s.IsArchived && !AutoMessageTriggers.ReachesArchived(trigger)) return 0;

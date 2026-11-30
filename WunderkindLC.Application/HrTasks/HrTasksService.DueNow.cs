@@ -25,9 +25,20 @@ public sealed partial class HrTasksService
     /// <summary>Bitta sikl. Qaytaradi: yetkazilgan xabarlar soni.</summary>
     public async Task<int> SendDueNowAsync(DateTimeOffset now, CancellationToken ct = default)
     {
-        now = now.ToUniversalTime();
+        // LC (2026-11-30): xodimlar — «Eslatmalar» kaliti, ustozlar — «Muddat keldi» (Avtoxabarlar → Ustozlar).
         var settings = await GetOrCreateSettingsAsync(ct);
-        if (!settings.ReminderEnabled || !telegram.IsConfigured) return 0;
+        var sent = 0;
+        if (settings.ReminderEnabled) sent += await DueNowPassAsync(now, settings, Audience.Staff, null, ct);
+        var tv = (await TeacherMessagesAsync(ct))[Services.TeacherMessageCatalog.TasksDue];
+        if (tv.Enabled) sent += await DueNowPassAsync(now, settings, Audience.Teachers, tv, ct);
+        return sent;
+    }
+
+    private async Task<int> DueNowPassAsync(DateTimeOffset now, HrSettings settings, Audience audience,
+        Services.TeacherMessageSettings.Value? tv, CancellationToken ct)
+    {
+        now = now.ToUniversalTime();
+        if (!telegram.IsConfigured) return 0;
         var tz = settings.Zone;
         var since = now.AddMinutes(-DueNowWindowMinutes);
         var tasks = await (from t in db.HrTasks.AsNoTracking()
@@ -39,6 +50,9 @@ public sealed partial class HrTasksService
         tasks = [.. tasks.Where(x => settings.RemindEndOfDay || !HrReminderRules.IsEndOfDay(x.Task.DueAt, tz))];
         if (tasks.Count == 0) return 0;
 
+        var audienceRoles = await RolesAsync(tasks.Select(x => x.UserId), ct);
+        tasks = [.. tasks.Where(x => InAudience(audience, audienceRoles.GetValueOrDefault(x.UserId)))];
+        if (tasks.Count == 0) return 0;
         var chats = await ChatsAsync(tasks.Select(x => x.UserId), ct);
         tasks = [.. tasks.Where(x => chats.ContainsKey(x.UserId))];
         var ids = tasks.Select(x => x.Task.Id).ToList();
@@ -62,7 +76,9 @@ public sealed partial class HrTasksService
         var sent = 0;
         foreach (var (userId, titles) in plan)
         {
-            var text = HrTasksTexts.DueNow(titles);
+            var heading = tv is null ? null
+                : TeacherHeading(tv, new Dictionary<string, string> { ["{soni}"] = titles.Count.ToString() });
+            var text = HrTasksTexts.DueNow(titles, heading);
             foreach (var chat in chats[userId])
                 if (await SafeSendAsync(chat, text, MyTasksUrl(roles.GetValueOrDefault(userId)), ct)) sent++;
         }

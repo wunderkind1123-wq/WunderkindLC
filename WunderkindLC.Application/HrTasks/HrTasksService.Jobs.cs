@@ -188,20 +188,31 @@ public sealed partial class HrTasksService
     /// No tasks → no message. Returns messages delivered.
     /// </summary>
     public Task<int> SendMorningListsAsync(DateOnly? day, DateTimeOffset now, CancellationToken ct = default) =>
-        SendOpenListsAsync(day, now, afternoon: false, ct);
+        SendOpenListsAsync(day, now, afternoon: false, Audience.Staff, ct);
+
+    /// <summary>LC (2026-11-30): ustozlarning ertalabki ro'yxati — o'z vaqti va kaliti (<see cref="TeacherMessageCatalog.TasksMorning"/>).</summary>
+    public Task<int> SendTeacherMorningListsAsync(DateOnly? day, DateTimeOffset now, CancellationToken ct = default) =>
+        SendOpenListsAsync(day, now, afternoon: false, Audience.Teachers, ct);
+
+    /// <summary>LC (2026-11-30): ustozlarning kunduzgi ro'yxati (<see cref="TeacherMessageCatalog.TasksAfternoon"/>).</summary>
+    public Task<int> SendTeacherAfternoonListsAsync(DateOnly? day, DateTimeOffset now, CancellationToken ct = default) =>
+        SendOpenListsAsync(day, now, afternoon: true, Audience.Teachers, ct);
 
     /// <summary>
     /// LC: kunduzgi (sukut 16:00) ro'yxat — har xodimga HALI BAJARILMAGAN topshiriqlari (bugungi + kechikkanlar),
     /// ertalabki ro'yxat bilan bir xil tanlov (`.claude/rules/hr-tasks.md` §11). Bo'sh ro'yxat yuborilmaydi.
     /// </summary>
     public Task<int> SendAfternoonListsAsync(DateOnly? day, DateTimeOffset now, CancellationToken ct = default) =>
-        SendOpenListsAsync(day, now, afternoon: true, ct);
+        SendOpenListsAsync(day, now, afternoon: true, Audience.Staff, ct);
 
-    private async Task<int> SendOpenListsAsync(DateOnly? day, DateTimeOffset now, bool afternoon, CancellationToken ct)
+    private async Task<int> SendOpenListsAsync(DateOnly? day, DateTimeOffset now, bool afternoon, Audience audience, CancellationToken ct)
     {
         now = now.ToUniversalTime();
         var settings = await GetOrCreateSettingsAsync(ct);
-        var enabled = afternoon ? settings.AfternoonListEnabled : settings.MorningListEnabled;
+        TeacherMessageSettings.Value? tv = null;
+        if (audience == Audience.Teachers)
+            tv = (await TeacherMessagesAsync(ct))[afternoon ? TeacherMessageCatalog.TasksAfternoon : TeacherMessageCatalog.TasksMorning];
+        var enabled = tv?.Enabled ?? (afternoon ? settings.AfternoonListEnabled : settings.MorningListEnabled);
         if (!enabled || !telegram.IsConfigured) return 0;
         var tz = settings.Zone;
         var target = day ?? HrValues.LocalDate(now, tz);
@@ -219,8 +230,11 @@ public sealed partial class HrTasksService
         foreach (var group in rows.GroupBy(r => (r.EmployeeId, r.UserId)))
         {
             if (!chats.TryGetValue(group.Key.UserId, out var chatIds)) continue;
+            if (!InAudience(audience, roles.GetValueOrDefault(group.Key.UserId))) continue;
             List<HrDigestTask> items = [.. group.Select(r => DigestTask(r.Task, proofs.GetValueOrDefault(r.Task.Id)))];
-            var text = afternoon ? HrTasksTexts.Afternoon(items, tz, now) : HrTasksTexts.Morning(items, tz, now);
+            var heading = tv is null ? null
+                : TeacherHeading(tv, new Dictionary<string, string> { ["{soni}"] = items.Count.ToString() });
+            var text = afternoon ? HrTasksTexts.Afternoon(items, tz, now, heading) : HrTasksTexts.Morning(items, tz, now, heading);
             if (text.Length == 0) continue;
             foreach (var chat in chatIds)
                 if (await SafeSendAsync(chat, text, MyTasksUrl(roles.GetValueOrDefault(group.Key.UserId)), ct)) sent++;
@@ -254,11 +268,23 @@ public sealed partial class HrTasksService
     /// </summary>
     public async Task<int> SendRemindersAsync(DateTimeOffset now, CancellationToken ct = default)
     {
-        now = now.ToUniversalTime();
+        // LC (2026-11-30): xodimlar — «Topshiriqlar → Sozlamalar», ustozlar — o'z sozlamasi (Avtoxabarlar → Ustozlar).
         var settings = await GetOrCreateSettingsAsync(ct);
-        if (!settings.ReminderEnabled || settings.ReminderOffsets.Length == 0 || !telegram.IsConfigured) return 0;
+        var sent = 0;
+        if (settings.ReminderEnabled && settings.ReminderOffsets.Length > 0)
+            sent += await RemindersPassAsync(now, settings, [.. settings.ReminderOffsets.Select(o => (int)o)], Audience.Staff, null, ct);
+        var tv = (await TeacherMessagesAsync(ct))[TeacherMessageCatalog.TasksReminder];
+        if (tv.Enabled && tv.Minutes.Count > 0)
+            sent += await RemindersPassAsync(now, settings, [.. tv.Minutes], Audience.Teachers, tv, ct);
+        return sent;
+    }
+
+    private async Task<int> RemindersPassAsync(DateTimeOffset now, HrSettings settings, int[] offsets, Audience audience,
+        TeacherMessageSettings.Value? tv, CancellationToken ct)
+    {
+        now = now.ToUniversalTime();
+        if (offsets.Length == 0 || !telegram.IsConfigured) return 0;
         var tz = settings.Zone;
-        var offsets = settings.ReminderOffsets.Select(o => (int)o).ToArray();
         var horizon = now.AddMinutes(offsets.Max());
         var tasks = await (from t in db.HrTasks.AsNoTracking()
                            join e in db.HrEmployees.AsNoTracking() on t.EmployeeId equals e.Id
@@ -269,6 +295,9 @@ public sealed partial class HrTasksService
         tasks = [.. tasks.Where(x => settings.RemindEndOfDay || !HrReminderRules.IsEndOfDay(x.Task.DueAt, tz))];
         if (tasks.Count == 0) return 0;
 
+        var audienceRoles = await RolesAsync(tasks.Select(x => x.UserId), ct);
+        tasks = [.. tasks.Where(x => InAudience(audience, audienceRoles.GetValueOrDefault(x.UserId)))];
+        if (tasks.Count == 0) return 0;
         var chats = await ChatsAsync(tasks.Select(x => x.UserId), ct);
         tasks = [.. tasks.Where(x => chats.ContainsKey(x.UserId))];
         var ids = tasks.Select(x => x.Task.Id).ToList();
@@ -297,7 +326,9 @@ public sealed partial class HrTasksService
         var sent = 0;
         foreach (var (userId, items) in plan)
         {
-            var text = HrTasksTexts.Reminder(items);
+            Func<string, string>? heading = tv is null || string.IsNullOrWhiteSpace(tv.Template) ? null
+                : left => TeacherHeading(tv, new Dictionary<string, string> { ["{qoldi}"] = left })!;
+            var text = HrTasksTexts.Reminder(items, heading);
             foreach (var chat in chats[userId])
                 if (await SafeSendAsync(chat, text, MyTasksUrl(roles.GetValueOrDefault(userId)), ct)) sent++;
         }
