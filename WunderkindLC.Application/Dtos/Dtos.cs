@@ -361,7 +361,10 @@ public record MonthSalaryDto(
     /// <summary>«Tushgan pul» TARKIBI (faqat ko'rsatish): <paramref name="CashLate"/> — shu oyda o'tgan oylar uchun to'langan
     /// qarz, <paramref name="CashAdvance"/> — kelgusi oylar uchun avans; shu oy uchun = SalaryCash − ikkalasi («Tushum bo'ldi»
     /// shu oy uchun to'langan pulni oy tegi bo'yicha sanaydi, sanasidan qat'i nazar — shu sababli farq qilishi mumkin).</summary>
-    decimal CashLate = 0, decimal CashAdvance = 0);
+    decimal CashLate = 0, decimal CashAdvance = 0,
+    /// <summary>«Chegirma» TARKIBI (faqat ko'rsatish, 2026-12-07): o'tgan oylar uchun SHU OYDA (kech) kiritilgan chegirma —
+    /// <paramref name="SalaryDiscount"/> ichida. Chegirma kiritilgan oyda sanaladi (<c>SalaryLedger.DiscountCashMonthOf</c>).</summary>
+    decimal DiscountLate = 0);
 
 public record ManualFineItemDto(decimal Amount, string Reason);
 
@@ -1858,7 +1861,12 @@ public record PaymentDto(string Date, decimal Amount, string? Note, string? Mont
 /// <summary>To'lov oynasi uchun BITTA guruh bo'yicha oylik hisob: shu guruhning oylik to'lovi (chegirma
 /// ayirilgan), shu guruhga teglangan to'langan summa va qoldiq. Aggregate emas — faqat shu guruh.</summary>
 public record GroupMonthDto(string Month, decimal Fee, decimal Paid, decimal Remaining, string Status);
-public record GroupLedgerDto(string GroupId, string GroupName, string CourseName, List<GroupMonthDto> Months);
+/// <param name="OtherDue">O'quvchi CHIQIB KETGAN boshqa guruhlardagi muddati kelgan qarz (to'lov oynasidagi
+/// «Taqsimlanadi» ko'rinishi uchun — <c>PaymentMonthSplit</c>). Faqat to'lov oynasi endpointi to'ldiradi.</param>
+public record GroupLedgerDto(string GroupId, string GroupName, string CourseName, List<GroupMonthDto> Months,
+    List<OtherGroupDueDto>? OtherDue = null);
+/// <summary>Boshqa (chiqib ketilgan) guruhning bitta qarzdor oyi.</summary>
+public record OtherGroupDueDto(string GroupId, string GroupName, string Month, decimal Remaining);
 public record StudentLedgerDto(
     StudentDto Student, decimal Balance, decimal MonthlyFee,
     decimal TotalCharged, decimal TotalDiscount, decimal TotalPaid,
@@ -1867,9 +1875,11 @@ public record StudentLedgerDto(
 /// <summary>Oylik hisobni qo'lda tahrirlash («Balansni tuzatish»). <paramref name="Note"/> — nega (tarixga yoziladi,
 /// masalan "Topik 1 tarifi"); <paramref name="Preview"/> — natijani ko'rsatish, SAQLAMASLIK.</summary>
 public record EditChargeRequest(decimal Amount, string? Note = null, bool Preview = false);
-/// <summary>Qo'lda tahrir natijasi (ko'rish rejimida ham): eski/yangi hisob va chegirma, balans oldin/keyin.</summary>
+/// <summary>Qo'lda tahrir natijasi (ko'rish rejimida ham): eski/yangi hisob va chegirma, balans oldin/keyin.
+/// <paramref name="MovedToLaterMonths"/> — saqlashda shu oyga ortiqcha bo'lib qolgan to'lovdan keyingi kam to'langan
+/// oylarga ko'chirilgan summa (faqat «qaysi oy uchun» tegi; pul/balans o'zgarmaydi).</summary>
 public record EditChargeResultDto(bool Saved, decimal OldAmount, decimal NewAmount, decimal OldDiscount,
-    decimal NewDiscount, decimal BalanceBefore, decimal BalanceAfter);
+    decimal NewDiscount, decimal BalanceBefore, decimal BalanceAfter, decimal MovedToLaterMonths = 0m);
 
 /* ---------- O'zgarishlar tarixi (audit) ---------- */
 public record AuditLogDto(

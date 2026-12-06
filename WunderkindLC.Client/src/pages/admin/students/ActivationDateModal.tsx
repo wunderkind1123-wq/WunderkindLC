@@ -78,7 +78,9 @@ export function ActivationDateModal({ studentId, groupId, groupName, activatedAt
       <div className="space-y-3 text-sm">
         <p className="text-slate-600">
           <b>{groupName}</b> — hozir <b>{formatDate(activatedAt)}</b> dan aktiv. Sana o'zgarsa shu oyning
-          hisobi qolgan darslar bo'yicha qayta hisoblanadi; oldingi oyga surilsa, keyingi oylar to'liq oylik bo'ladi.
+          hisobi qolgan darslar bo'yicha qayta hisoblanadi; oldingi oyga surilsa, keyingi oylar to'liq oylik bo'ladi;
+          keyingi oyga surilsa (sana xato orqaga kiritilgan bo'lsa), o'tib ketilgan oylar hisobi bekor qilinadi — faqat
+          o'sha oylarga to'lov bo'lmasa.
         </p>
         <Input
           label="Yangi aktivlashtirish sanasi"

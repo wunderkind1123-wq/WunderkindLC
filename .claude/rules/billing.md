@@ -86,6 +86,14 @@ paths:
   - **CHEGIRMA ustozga FOIZI bilan** (egasi tasdiqladi): markaz 100 000 chegirma bergan bo'lsa ustozga 40 000 — natijada
     ustoz chegirmasiz to'liq oylikdan (500 000 × 40%) oladigan summani oladi. To'lamagan va 100% chegirmali o'quvchining
     chegirmasi ham qo'shiladi — ATAYIN (egasi: "markaz tizimida shunday qilingan").
+  - ⚠️ **CHEGIRMA KIRITILGAN OYDA (2026-12-07, egasi).** Holat: noyabr maoshi 3/5-dekabrda berildi, keyin noyabr uchun
+    chegirma kiritildi (kelgan darslar bo'yicha) → berilgan noyabrda «qoldiq» paydo bo'lardi. Endi chegirma bazasi
+    `ChargeDiscountEvent` jurnalidan (migratsiya `AddChargeDiscountEvents`, mavjud chegirmalar ko'chirilgan): har
+    `MonthlyCharge` qo'shilishi/o'zgarishi/o'chirilishida `AppDbContext.LogChargeDiscounts` o'zi yozadi (delta =
+    `ChargeDiscountValue` farqi; yangi qator — o'z hisob sanasi, o'zgarish/o'chirish — BUGUN). Oy =
+    `SalaryLedger.DiscountCashMonthOf` = max(chegirma oyi, kiritilgan oy). Kech kiritilgani yangi oy maoshiga qo'shiladi,
+    ekranda «Chegirma (markaz)» ostida «o'tgan oylar chegirmasi» (`MonthSalaryDto.DiscountLate`).
+    ⚠️ `MonthlyCharges` ga `ExecuteUpdate/ExecuteDelete` ISHLATMANG — jurnal chetlab o'tiladi. Testlar: `SalaryDiscountEntryMonthTests`.
   - DTO: `MonthSalaryDto.CashBase/SalaryCash/SalaryDiscount` + ekrandagi ikki bosqich `CashSalary` (pul × foiz) va
     `DiscountSalary` (chegirma × foiz). Ko'rinishi — FAQAT o'qituvchi sahifasi → Maosh → «MAOSH» kartochkalari:
     **Tushgan pul · Chegirma (markaz) · Hisoblandi (1 136 000 + 44 000) · Berildi (avans va oylik) · Qoldi · Holat**.
@@ -973,6 +981,20 @@ pulini ko'rmay «Qarzdorlar to'lasa yana» ga qo'shardi (prod'da oktabrda ~100 t
   Sabab: to'lov oy qoldig'i kichik paytda bo'linib, keyin oy hisobi oshsa/oldingi to'lov bekor qilinsa oy "to'lanmagan",
   keyingi oy "oldindan to'langan" bo'lib qolardi (prod, Zinnura guruhlari, 2026-10-26). Oyna ICHIDA orqaga ko'chirish
   avvalgidek YO'Q (`Reja__ORQAGA_KELAJAKKA_va_OYNADAN_tashqariga_kochmaydi`).
+- **ESKI GURUHLAR QARZI (2026-12-07, prod: Ziyodaxon Rahmatova):** oy ichida guruh almashtirilsa oy hisobi 2–3 guruhga
+  bo'linadi. Ilgari to'liq oylik YANGI guruhga kiritilsa ortig'i shu guruhning keyingi oyiga (avans) ketar, eski
+  guruhlardagi o'sha oy qarzi qolardi (balans to'g'ri, lekin oy «qisman», eski ustoz ulushi yangi guruhda). Endi
+  `Allocate(..., others)` — `StudentGroupLedger.OtherGroupsDueAsync`: o'quvchi CHIQIB KETGAN (`!IsActive`, sinov emas)
+  guruhlardagi, HISOB QATORI BOR, joriy oygacha qarzdor oylar; tanlangan oydan oldingilari olinmaydi. Har oy ichida
+  tanlangan guruh qatoridan KEYIN to'lanadi (keyingi oydan OLDIN); qism `Part.GroupId` bilan O'SHA eski guruhga
+  teglanadi (oila bolasi, `EnsureChargeAsync` o'sha guruh bilan). ⚠️ Hozir o'qiyotgan boshqa fan guruhi KIRMAYDI.
+  Klient: `GET group-ledger` → `otherDue`, `splitPayment(rows, month, amount, otherDue)` (PaymentModal, Moliya formasi).
+- **QO'LDA OY HISOBI KAMAYTIRILGANDA (2026-12-07, prod: Mahmudjonov Diyorbek):** `PUT students/{id}/charges/{month}`
+  («Balansni tuzatish») guruh hisobining SOF summasini kamaytirsa, saqlagandan keyin o'sha qulf ichida
+  `PaymentMonthRepair.ApplyOneAsync(..., onlyFromMonth: month)` — FAQAT shu oyning ortig'i keyingi kam to'langan oylarga
+  ko'chadi (boshqa oylardagi eski holatlarga tegilmaydi; oyna/vozvrat qoidalari yuqoridagidek). Ilgari: sentabr 28 000
+  to'lovdan 28 000 olgan, keyin sentabr 0 qilingan → oktabr per-guruh hisobda 28 000 «qarz» bo'lib qolgan (balans to'g'ri).
+  Javobda `movedToLaterMonths`; modal ko'rish rejimida ogohlantiradi.
 - Testlar: `PaymentMonthSplitTests`, `AuditFixFx2Tests` (qisman aktivlashtirish oyiga to'liq oylik — ortig'i keyingi oyga).
 
 ### TAHRIR — ikki yo'l, ikki xil qoida (`FinanceTxEdit`)

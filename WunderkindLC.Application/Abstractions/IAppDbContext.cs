@@ -70,6 +70,7 @@ public partial interface IAppDbContext
     DbSet<TransactionType> TransactionTypes { get; }
     DbSet<PlannedExpense> PlannedExpenses { get; }
     DbSet<MonthlyCharge> MonthlyCharges { get; }
+    DbSet<ChargeDiscountEvent> ChargeDiscountEvents { get; }
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<CenterMeta> CenterMeta { get; }
     DbSet<ChatMessage> ChatMessages { get; }

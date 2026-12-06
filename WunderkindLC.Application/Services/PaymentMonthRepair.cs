@@ -73,11 +73,14 @@ public static class PaymentMonthRepair
     /// <param name="refunds">Oy → shu guruh/oyga teglangan vozvratlar yig'indisi.</param>
     /// <param name="unlockedFuture">Kelgusi oylar ichida hisobi QULFSIZ (avans ochgan) bo'lganlari — ularning hisobi
     /// ortiqchani hisoblashda 0 deb olinadi (to'lovsiz qolsa bekor qilinadi).</param>
+    /// <param name="onlyFromMonth">Berilsa — FAQAT shu oyning ortig'i ko'chiriladi (qo'lda oy hisobi kamaytirilganda,
+    /// <c>StudentsController.EditCharge</c>): boshqa oylardagi eski holatlarga tegilmaydi.</param>
     public static RepairPlan Plan(
         IReadOnlyDictionary<string, decimal> netCharge, IReadOnlyList<Payment> payments,
         IReadOnlyDictionary<string, decimal> refunds, string floorMonth, string currentMonth,
-        IReadOnlySet<string>? unlockedFuture = null)
+        IReadOnlySet<string>? unlockedFuture = null, string? onlyFromMonth = null)
     {
+        bool Selected(string m) => onlyFromMonth is null || m == onlyFromMonth;
         bool InWindow(string m) => string.CompareOrdinal(m, floorMonth) >= 0 && string.CompareOrdinal(m, currentMonth) <= 0;
         var months = netCharge.Keys.Concat(payments.Select(p => p.Month)).Concat(refunds.Keys)
             .Where(InWindow).Distinct().OrderBy(m => m, StringComparer.Ordinal).ToList();
@@ -91,6 +94,7 @@ public static class PaymentMonthRepair
         var notes = new List<string>();
         foreach (var from in months)
         {
+            if (!Selected(from)) continue;
             var surplus = paid[from] - netCharge.GetValueOrDefault(from, 0m);
             if (surplus <= 0m) continue;
             if (!months.Any(d => string.CompareOrdinal(d, from) > 0 && need[d] > 0m)) continue;
@@ -131,6 +135,7 @@ public static class PaymentMonthRepair
         foreach (var from in future)
         {
             if (!months.Any(d => need[d] > 0m)) break;
+            if (!Selected(from)) continue;
             var paidF = payments.Where(p => p.Month == from).Sum(p => p.Amount) - refunds.GetValueOrDefault(from, 0m);
             var chargeF = unlockedFuture?.Contains(from) == true ? 0m : netCharge.GetValueOrDefault(from, 0m);
             var surplus = paidF - chargeF;
@@ -267,11 +272,12 @@ public static class PaymentMonthRepair
     /// Qaytaradi: ko'chirilgan jami summa (0 — tuzatadigan narsa qolmagan).
     /// </summary>
     public static async Task<decimal> ApplyOneAsync(IAppDbContext db, AuditService audit, string studentId,
-                                                    string groupId, CancellationToken ct = default)
+                                                    string groupId, CancellationToken ct = default,
+                                                    string? onlyFromMonth = null)
     {
         var (pairs, floor, current) = await LoadAsync(db, studentId, ct);
         if (!pairs.TryGetValue((studentId, groupId), out var data)) return 0m;
-        var plan = Plan(data.Net, data.Payments, data.Refunds, floor, current, data.UnlockedFuture);
+        var plan = Plan(data.Net, data.Payments, data.Refunds, floor, current, data.UnlockedFuture, onlyFromMonth);
         if (plan.Moves.Count == 0) return 0m;
 
         var ids = plan.Moves.Select(m => m.TxId).Distinct().ToList();

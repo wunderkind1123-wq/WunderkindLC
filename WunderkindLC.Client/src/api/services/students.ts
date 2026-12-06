@@ -743,6 +743,8 @@ export interface EditChargeResult {
   newDiscount: number
   balanceBefore: number
   balanceAfter: number
+  /** Saqlashda shu oyga ortiqcha bo'lib qolgan to'lovdan keyingi oylarga ko'chirilgan summa (faqat oy tegi). */
+  movedToLaterMonths?: number
 }
 
 /** FAQAT super admin (server ham tekshiradi): shu oyning hisoblangan summasini qo'lda tahrirlaydi

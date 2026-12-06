@@ -187,6 +187,11 @@ export function BalanceAdjustModal({ studentId, studentName, onClose, onSaved }:
                   {formatMoney(preview.balanceAfter)}
                 </b>
               </p>
+              {preview.newAmount - preview.newDiscount < preview.oldAmount - preview.oldDiscount && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Bu oyga to'langan pul yangi summadan ko'p bo'lsa, ortig'i keyingi to'lanmagan oyga o'tkaziladi.
+                </p>
+              )}
             </div>
           )}
         </div>

@@ -1204,6 +1204,8 @@ export interface GroupLedger {
   groupName: string
   courseName: string
   months: GroupMonth[]
+  /** O'quvchi chiqib ketgan guruhlardagi muddati kelgan qarz (to'lov ortig'i avval shularni yopadi). */
+  otherDue?: { groupId: string; groupName: string; month: string; remaining: number }[] | null
 }
 
 /* ---------- Jurnal ---------- */
@@ -1902,6 +1904,8 @@ export interface MonthSalary {
   /** «Tushgan pul» tarkibi: o'tgan oylar qarzi va avans (shu oy uchun = salaryCash − ikkalasi). */
   cashLate?: number
   cashAdvance?: number
+  /** «Chegirma» tarkibi: o'tgan oylar uchun shu oyda (kech) kiritilgan chegirma — salaryDiscount ichida. */
+  discountLate?: number
 }
 
 /** Maosh hisobida bitta guruhning ulushi (davr bo'yicha) */

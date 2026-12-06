@@ -27,7 +27,7 @@ import { StudentBookSale } from '@/components/payments/StudentBookSale'
 import { usePerm } from '@/lib/permissions'
 import { cashboxOptionLabel, showCashboxPicker, useCashboxOptions } from '@/hooks/useCashboxOptions'
 import { currentMonth as localCurrentMonth, shiftMonth, todayIso } from '@/lib/month'
-import { splitPayment } from '@/lib/paymentSplit'
+import { splitPartLabel, splitPayment, type OtherDueRow } from '@/lib/paymentSplit'
 
 interface Props {
   student: Student | null
@@ -121,6 +121,8 @@ export function PaymentModal({
   const { can } = usePerm()
   const [month, setMonth] = useState<string>(currentMonth())
   const [rows, setRows] = useState<Row[]>([])
+  /** Chiqib ketilgan guruhlardagi qarz — «Taqsimlanadi» ko'rinishi uchun (server `otherDue`). */
+  const [otherDue, setOtherDue] = useState<OtherDueRow[]>([])
   const [groups, setGroups] = useState<StudentGroupMembership[]>([])
   const [groupId, setGroupId] = useState<string>('')
   const [comment, setComment] = useState("")
@@ -258,6 +260,7 @@ export function PaymentModal({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- guruh tanlanganda oylarni yuklash (maqsadli)
     setLoadingMonths(true)
     setRows([])
+    setOtherDue([])
     setMonthsError(null)
     getGroupLedger(studentId, groupId)
       .then((ledger) => {
@@ -269,6 +272,7 @@ export function PaymentModal({
           status: m.status,
         }))
         setRows(r)
+        setOtherDue(ledger.otherDue ?? [])
         const d = pickDefault(r)
         setMonth(d.month)
         setAmount(d.amount)
@@ -307,6 +311,7 @@ export function PaymentModal({
         if (reqRef.current !== req) return
         const r: Row[] = ledger.months.map((m) => ({ month: m.month, remaining: m.remaining, status: m.status }))
         setRows(r)
+        setOtherDue(ledger.otherDue ?? [])
         setMonth(keepMonth)
         const cur = r.find((x) => x.month === keepMonth)
         setAmount(cur && cur.remaining > 0 ? cur.remaining : null)
@@ -373,7 +378,7 @@ export function PaymentModal({
   const selected = rows.find((r) => r.month === month)
   // Summa tanlangan oy qoldig'idan oshsa server ortig'ini keyingi oylarga yozadi (`PaymentMonthSplit`) — kassir
   // buni oldindan ko'rsin. Faqat guruh bo'yicha hisobda (guruhsiz/sinov to'lovi bo'linmaydi).
-  const split = groupId && !trialSelected && (amount ?? 0) > 0 ? splitPayment(rows, month, amount ?? 0) : []
+  const split = groupId && !trialSelected && (amount ?? 0) > 0 ? splitPayment(rows, month, amount ?? 0, otherDue) : []
   const newBalance = student ? student.balance + balanceAdj + (amount ?? 0) : 0
   const monthOptions = rows.length > 0 ? rows.map((r) => r.month) : trialSelected ? trialMonths() : [currentMonth()]
   const isOpen = open ?? !!student
@@ -627,7 +632,7 @@ export function PaymentModal({
                         </span>
                         {split.length > 1 && (
                           <span className="mt-1 block text-brand-700">
-                            Taqsimlanadi: {split.map((p) => `${formatMonth(p.month)} — ${formatMoney(p.amount)}`).join(' · ')}
+                            Taqsimlanadi: {split.map((p) => splitPartLabel(p, formatMonth, formatMoney)).join(' · ')}
                           </span>
                         )}
                       </>

@@ -21,9 +21,15 @@ namespace WunderkindLC.Application.Services;
 /// oraliq oylar esa darhol yoziladi (<see cref="TuitionService.AccrueCatchUpAsync"/>, orqaga sanalgan aktivlashtirishdagi kabi).</item>
 /// </list>
 ///
+/// <para>⚠️ <b>KEYINGI oyga surish (2026-12-07)</b> — xato ORQAGA sanalgan aktivlashtirishni tuzatish uchun (prod: o'quvchi
+/// 2-dekabrda qo'shilib «30-noyabrdan» aktivlashtirilgan, noyabrga hech kelmagan darsi uchun 20 000 qarz). O'tib ketiladigan
+/// oylarning hisobi bekor qilinadi (effektiv summa balansga qaytadi). FAQAT o'sha oylarga to'lov (shu guruhga teglangan,
+/// bekor qilinmagan) YO'Q, qo'lda tahrir qulfi va amaldagi kelmagan darslar chegirmasi YO'Q bo'lsa
+/// (<see cref="ForwardBlockReasonAsync"/>) — aks holda pul taqdirini admin hal qiladi. Ustoz maoshi «tushgan pul» bazasida
+/// hisobdan emas, to'lovdan — to'lanmagan oy hisobini bekor qilish berilgan maoshni o'zgartirmaydi.</para>
+///
 /// <para>⚠️ <b>Cheklovlar</b> (<see cref="BlockReason"/>, sof): faqat <c>active</c> a'zolik; kelajak sana yo'q;
-/// KEYINGI oyga surish yo'q (u holda o'tgan oy hisoblarini bekor qilish kerak bo'lardi — buning uchun
-/// «Muzlatish»/«Guruhdan chiqarish» bor); 12 oydan ortiq orqaga yo'q (yil xato yozilsa bir yillik qarz
+/// 12 oydan ortiq orqaga yo'q (yil xato yozilsa bir yillik qarz
 /// tushmasin); yopilgan oldingi faol davrga (<see cref="StudentGroup.PastPeriods"/>) tegib bo'lmaydi.
 /// Qo'lda tahrirlangan (<c>Locked</c>) oy TEGILMAYDI va natijada alohida aytiladi.</para>
 ///
@@ -53,9 +59,6 @@ public static class ActivationDateChange
             return "Sana noto'g'ri (yyyy-MM-dd)";
         if (d > today) return "Sana kelajakda bo'lishi mumkin emas";
         if (d == old) return "Sana o'zgarmadi";
-        if (MonthIndex(d) > MonthIndex(old))
-            return "Aktivlashtirishni keyingi oyga surib bo'lmaydi — o'tgan oy hisobini bekor qilish kerak bo'lardi. "
-                   + "Shu oy ichida surish mumkin; aks holda «Muzlatish» yoki «Guruhdan chiqarish»dan foydalaning";
         if (MonthIndex(today) - MonthIndex(d) > MaxMonthsBack)
             return $"{MaxMonthsBack} oydan ortiq orqaga surib bo'lmaydi";
         var newMonth = d.ToString("yyyy-MM", CultureInfo.InvariantCulture);
@@ -72,12 +75,40 @@ public static class ActivationDateChange
     private static int MonthIndex(DateOnly d) => d.Year * 12 + d.Month;
 
     /// <summary>
+    /// KEYINGI oyga surishda o'tib ketiladigan oylar ([eski oy .. yangi oy)) hisobini bekor qilib bo'ladimi (<c>null</c> — mumkin;
+    /// keyingi oyga surilmasa ham <c>null</c>). To'lov, qo'lda tahrir yoki kelmagan darslar chegirmasi bo'lsa — sabab.
+    /// </summary>
+    public static async Task<string?> ForwardBlockReasonAsync(IAppDbContext db, StudentGroup sg, string newDate)
+    {
+        if (sg.ActivatedAt.Length < 10 || newDate.Length < 10) return null;
+        var (oldMonth, newMonth) = (sg.ActivatedAt[..7], newDate.Trim()[..7]);
+        if (string.CompareOrdinal(newMonth, oldMonth) <= 0) return null;
+        var skipped = TuitionService.MonthRange(oldMonth, newMonth).Where(m => m != newMonth).ToList();
+        var paid = await db.FinanceTransactions.AsNoTracking()
+            .Where(t => t.StudentId == sg.StudentId && t.GroupId == sg.GroupId && !t.IsVoided
+                        && t.Direction == "income" && t.Category == "tuition"
+                        && t.Month != null && skipped.Contains(t.Month))
+            .Select(t => t.Month!).Distinct().ToListAsync();
+        if (paid.Count > 0)
+            return $"{string.Join(", ", paid.OrderBy(m => m, StringComparer.Ordinal))} oyi uchun to'lov bor — sanani undan keyinga "
+                   + "surib bo'lmaydi. Avval to'lovni boshqa oyga o'tkazing yoki «Balansni tuzatish»dan foydalaning";
+        var rows = await db.MonthlyCharges.AsNoTracking()
+            .Where(c => c.StudentId == sg.StudentId && c.GroupId == sg.GroupId && skipped.Contains(c.Month))
+            .Select(c => new { c.Month, c.Locked }).ToListAsync();
+        var locked = rows.Where(r => r.Locked).Select(r => r.Month).ToList();
+        if (locked.Count > 0)
+            return $"{string.Join(", ", locked.OrderBy(m => m, StringComparer.Ordinal))} oyi hisobi qo'lda tahrirlangan yoki unga "
+                   + "chegirma qo'yilgan — sanani undan keyinga surib bo'lmaydi. Avval «Balansni tuzatish» orqali hal qiling";
+        return null;
+    }
+
+    /// <summary>
     /// Sanani o'zgartiradi va hisoblarni moslaydi. <see cref="BlockReason"/> OLDIN tekshirilgan bo'lishi kerak
     /// (bu yerda qayta tekshiriladi — xato bo'lsa <see cref="InvalidOperationException"/>).
     /// </summary>
     public static async Task<Result> ApplyAsync(IAppDbContext db, Student s, Group cls, StudentGroup sg, string newDate)
     {
-        var reason = BlockReason(sg, newDate, AppClock.Today);
+        var reason = BlockReason(sg, newDate, AppClock.Today) ?? await ForwardBlockReasonAsync(db, sg, newDate);
         if (reason is not null) throw new InvalidOperationException(reason);
         newDate = newDate.Trim();
         var oldDate = sg.ActivatedAt[..10];
@@ -93,6 +124,17 @@ public static class ActivationDateChange
         sg.ActivatedAt = newDate;
         // Qo'shilgan sana aktivlashtirishdan KEYIN bo'lmasin (sana xato kiritilgan holat).
         if (sg.JoinedAt.Length >= 10 && string.CompareOrdinal(newDate, sg.JoinedAt[..10]) < 0) sg.JoinedAt = newDate;
+
+        // 0) KEYINGI oyga surildi — o'tib ketilgan oylar (to'lovsiz, qulfsiz — ForwardBlockReasonAsync) hisobi bekor.
+        if (string.CompareOrdinal(newMonth, oldMonth) > 0)
+        {
+            foreach (var row in rows.Where(r => string.CompareOrdinal(r.Month, newMonth) < 0
+                                                && string.CompareOrdinal(r.Month, oldMonth) >= 0))
+            {
+                s.Balance += Math.Max(0m, row.Amount - row.Discount);
+                db.MonthlyCharges.Remove(row);
+            }
+        }
 
         // 1) Yangi aktivlashtirish oyi — qisman hisob (qo'lda tahrirlangan bo'lsa tegilmaydi).
         if (!await TuitionService.RechargeActivationMonthAsync(db, s, cls, newDate)) locked.Add(newMonth);

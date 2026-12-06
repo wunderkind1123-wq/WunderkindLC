@@ -68,6 +68,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TransactionType> TransactionTypes => Set<TransactionType>();
     public DbSet<PlannedExpense> PlannedExpenses => Set<PlannedExpense>();
     public DbSet<MonthlyCharge> MonthlyCharges => Set<MonthlyCharge>();
+    public DbSet<ChargeDiscountEvent> ChargeDiscountEvents => Set<ChargeDiscountEvent>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<CenterMeta> CenterMeta => Set<CenterMeta>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
@@ -486,6 +487,12 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         b.Entity<FinanceTransaction>().HasIndex(t => t.Date);
         // Per-guruh billing: har (o'quvchi, guruh, oy) uchun bitta hisob.
         b.Entity<MonthlyCharge>().HasIndex(c => new { c.StudentId, c.GroupId, c.Month }).IsUnique();
+        b.Entity<ChargeDiscountEvent>().Property(x => x.StudentId).HasMaxLength(200);
+        b.Entity<ChargeDiscountEvent>().Property(x => x.GroupId).HasMaxLength(200);
+        b.Entity<ChargeDiscountEvent>().Property(x => x.Month).HasMaxLength(7);
+        b.Entity<ChargeDiscountEvent>().Property(x => x.Date).HasMaxLength(10);
+        b.Entity<ChargeDiscountEvent>().Property(x => x.Delta).HasPrecision(18, 2);
+        b.Entity<ChargeDiscountEvent>().HasIndex(x => new { x.StudentId, x.Month });
         b.Entity<GroupCurriculumLog>().HasIndex(g => new { g.GroupId, g.ItemId });
         b.Entity<CourseQuestion>().HasIndex(q => q.ItemId);
         b.Entity<GroupGradingCriterion>().HasIndex(g => g.GroupId);
@@ -1169,6 +1176,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         SyncLeadPhoneKeys();
+        LogChargeDiscounts();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -1176,8 +1184,67 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         SyncLeadPhoneKeys();
+        LogChargeDiscounts();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
+
+    /// <summary>
+    /// Oy hisobi chegirmasining har o'zgarishini KIRITILGAN kuni bilan yozadi (<see cref="ChargeDiscountEvent"/>).
+    /// Ustoz maoshi chegirmani shu kun oyida sanaydi (<c>SalaryLedger</c>) — berilgan maosh keyin o'zgarmasin.
+    ///
+    /// <para>NEGA shu yerda: chegirma o'nlab joyda o'zgaradi (hisob yaratish, chegirma berish/olish, kelgan darslar
+    /// chegirmasi, qo'lda tahrir, muzlatish, guruh almashtirish...). Bitta darvoza — unutish imkonsiz.
+    /// ⚠️ <c>ExecuteUpdate/ExecuteDelete</c> bu yerdan o'tmaydi — <see cref="MonthlyCharge"/> ga ishlatmang.</para>
+    /// </summary>
+    private void LogChargeDiscounts()
+    {
+        var entries = ChangeTracker.Entries<MonthlyCharge>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
+        if (entries.Count == 0) return;
+        var today = AppClock.Today.ToString("yyyy-MM-dd");
+        var deltas = new Dictionary<(string StudentId, string? GroupId, string Month, string Date), decimal>();
+        void Add(string sid, string? gid, string month, decimal amount, string date)
+        {
+            if (amount == 0m || string.IsNullOrEmpty(sid) || string.IsNullOrEmpty(month)) return;
+            var key = (sid, string.IsNullOrEmpty(gid) ? null : gid, month, date);
+            deltas[key] = deltas.GetValueOrDefault(key) + amount;
+        }
+        foreach (var e in entries)
+        {
+            if (e.State != EntityState.Added)
+            {
+                var o = e.OriginalValues;
+                Add(o.GetValue<string>(nameof(MonthlyCharge.StudentId)), o.GetValue<string?>(nameof(MonthlyCharge.GroupId)),
+                    o.GetValue<string>(nameof(MonthlyCharge.Month)),
+                    -ChargeDiscountValue(o.GetValue<decimal>(nameof(MonthlyCharge.Amount)), o.GetValue<decimal>(nameof(MonthlyCharge.Discount))),
+                    today);
+            }
+            if (e.State != EntityState.Deleted)
+            {
+                var c = e.Entity;
+                // YANGI qator — o'z hisob sanasi bilan (oy boshi / faollashtirish kuni: hisob o'sha kuni yoziladi). Kelajakdagi
+                // yoki buzuq sana — bugun. O'ZGARISH va O'CHIRISH — har doim BUGUN: chegirma aynan shu kuni kiritildi.
+                // ⚠️ O'tgan oyga ORQAGA faollashtirilgan a'zolikning yangi qatori ham o'z sanasi bilan — bu ATAYIN
+                // (hisob sanasi o'sha oyning kuni); kech kiritilgan chegirmaning asosiy yo'llari (kelgan darslar chegirmasi,
+                // chegirma berish, qo'lda tahrir) mavjud qatorni O'ZGARTIRADI va bugungi sana oladi.
+                var date = e.State == EntityState.Added && c.Date is { Length: >= 10 } cd
+                           && DateOnly.TryParseExact(cd[..10], "yyyy-MM-dd", out _)
+                           && string.CompareOrdinal(cd[..10], today) <= 0
+                    ? cd[..10] : today;
+                Add(c.StudentId, c.GroupId, c.Month, ChargeDiscountValue(c.Amount, c.Discount), date);
+            }
+        }
+        foreach (var ((sid, gid, month, date), delta) in deltas)
+        {
+            var d = decimal.Round(delta, 2);
+            if (d == 0m) continue;
+            ChargeDiscountEvents.Add(new ChargeDiscountEvent { StudentId = sid, GroupId = gid, Month = month, Delta = d, Date = date });
+        }
+    }
+
+    /// <summary>Qatorning maoshga kiradigan chegirmasi: to'liq − sof (0..to'liq). <c>SalaryLedger</c> dagi bilan AYNAN bir xil.</summary>
+    public static decimal ChargeDiscountValue(decimal amount, decimal discount) =>
+        amount > 0m ? amount - Math.Max(0m, amount - discount) : 0m;
 
     /// <summary>
     /// <see cref="Lead.PhoneKey"/> ni <see cref="Lead.Phone"/> dan hisoblab qo'yadi (qo'shilgan va

@@ -52,6 +52,50 @@ public class PaymentMonthSplitTests
     private static readonly List<(string, decimal)> Rows =
         [("2026-09", 20_000m), ("2026-10", 225_000m), ("2026-11", 225_000m)];
 
+    // ===== Eski guruhlar qarzi (guruh almashtirilgan oy) — prod: Ziyodaxon Rahmatova, 2026-11 =====
+
+    private static readonly List<(string Month, decimal Remaining)> FoundationRows =
+        [("2026-11", 196_000m), ("2026-12", 335_000m), ("2027-01", 335_000m)];
+
+    private static readonly List<OtherGroupDueDto> OldGroups =
+    [
+        new("bek", "Bekzodbek teacher | Intermediate", "2026-11", 125_000m),
+        new("diy", "Diyorbek teacher | Intermediate", "2026-11", 14_000m),
+    ];
+
+    [Fact]
+    public void ESKI_guruhlar_qarzi_KEYINGI_oydan_OLDIN_yopiladi() =>
+        Assert.Equal(
+            [
+                new PaymentMonthSplit.Part("2026-11", 196_000m),
+                new PaymentMonthSplit.Part("2026-11", 125_000m, "bek", "Bekzodbek teacher | Intermediate"),
+                new PaymentMonthSplit.Part("2026-11", 14_000m, "diy", "Diyorbek teacher | Intermediate"),
+            ],
+            PaymentMonthSplit.Allocate(FoundationRows, "2026-11", 335_000m, OldGroups));
+
+    [Fact]
+    public void ESKI_guruhlardan_ORTGANI_keyingi_oyga_avans() =>
+        Assert.Equal(
+            [
+                new PaymentMonthSplit.Part("2026-11", 196_000m),
+                new PaymentMonthSplit.Part("2026-11", 125_000m, "bek", "Bekzodbek teacher | Intermediate"),
+                new PaymentMonthSplit.Part("2026-11", 14_000m, "diy", "Diyorbek teacher | Intermediate"),
+                new PaymentMonthSplit.Part("2026-12", 100_000m),
+            ],
+            PaymentMonthSplit.Allocate(FoundationRows, "2026-11", 435_000m, OldGroups));
+
+    [Fact]
+    public void ESKI_guruhning_TANLANGAN_oydan_OLDINGI_qarziga_tegilmaydi() =>
+        Assert.Equal(
+            [new PaymentMonthSplit.Part("2026-11", 196_000m), new PaymentMonthSplit.Part("2026-12", 139_000m)],
+            PaymentMonthSplit.Allocate(FoundationRows, "2026-11", 335_000m,
+                [new OtherGroupDueDto("bek", "Bekzodbek", "2026-10", 125_000m)]));
+
+    [Fact]
+    public void ESKI_guruh_qarzi_bor_lekin_summa_SIGSA_bolinmaydi() =>
+        Assert.Equal([new PaymentMonthSplit.Part("2026-11", 150_000m)],
+            PaymentMonthSplit.Allocate(FoundationRows, "2026-11", 150_000m, OldGroups));
+
     [Fact]
     public void Qoldiqqa_SIGSA_bitta_qism_tanlangan_oyda() =>
         Assert.Equal([new PaymentMonthSplit.Part("2026-09", 20_000m)], PaymentMonthSplit.Allocate(Rows, "2026-09", 20_000m));
@@ -127,6 +171,47 @@ public class PaymentMonthSplitTests
     }
 
     [Fact]
+    public async Task Guruh_ALMASHTIRILGAN_oy__ortiq_ESKI_guruh_qarzini_yopadi_keyingi_oyga_emas()
+    {
+        using var db = TestDb.Sqlite();
+        var ctx = db.Context;
+        var (s, g) = Setup(ctx);
+        // Eski guruh: shu oyda chiqib ketgan, shu oy uchun 100 000 qisman hisob (to'lanmagan).
+        var old = new Group { Name = "Eski guruh", MonthlyFee = Fee, Days = [0, 1, 2, 3, 4, 5, 6] };
+        ctx.Classes.Add(old);
+        ctx.StudentGroups.Add(new StudentGroup
+        {
+            StudentId = s.Id, GroupId = old.Id, Status = "active", IsActive = false,
+            JoinedAt = $"{M(-3)}-01", ActivatedAt = $"{M(-3)}-01", LeftAt = $"{M(0)}-10",
+        });
+        ctx.MonthlyCharges.Add(new MonthlyCharge { StudentId = s.Id, GroupId = old.Id, Month = M(0), Amount = 100_000m });
+        // Yangi guruhda shu oy hisobi 200 000 (qisman).
+        ctx.MonthlyCharges.Add(new MonthlyCharge { StudentId = s.Id, GroupId = g.Id, Month = M(0), Amount = 200_000m });
+        s.Balance = -300_000m;
+        await ctx.SaveChangesAsync();
+
+        var res = await Pay(ctx, s, g.Id, M(0), Fee);
+
+        Assert.Null(res.Error);
+        Assert.Equal([new PaymentMonthSplit.Part(M(0), 200_000m), new PaymentMonthSplit.Part(M(0), 100_000m, old.Id, "Eski guruh")],
+            res.Parts);
+        var txs = await ctx.FinanceTransactions.AsNoTracking().ToListAsync();
+        var root = txs.Single(t => t.SplitFromId == null);
+        var child = txs.Single(t => t.SplitFromId != null);
+        Assert.Equal((g.Id, M(0), 200_000m), (root.GroupId, root.Month, root.Amount));
+        Assert.Equal((old.Id, M(0), 100_000m, root.Id), (child.GroupId, child.Month, child.Amount, child.SplitFromId));
+        var st = await ctx.Students.AsNoTracking().SingleAsync();
+        Assert.Equal(0m, st.Balance);
+        // Ikki guruh hisobida ham shu oy to'langan.
+        foreach (var grp in new[] { g, old })
+        {
+            var sg = await ctx.StudentGroups.AsNoTracking().SingleAsync(x => x.GroupId == grp.Id);
+            var ledger = await StudentGroupLedger.BuildAsync(ctx, st, grp, sg);
+            Assert.Equal("paid", ledger.Months.Single(m => m.Month == M(0)).Status);
+        }
+    }
+
+    [Fact]
     public async Task Qoldiqqa_SIGADIGAN_tolov_avvalgidek_BITTA_qator()
     {
         using var db = TestDb.Sqlite();
@@ -186,6 +271,24 @@ public class PaymentMonthSplitTests
             ],
             PaymentMonthRepair.Plan(D(("2026-08", 0m), ("2026-09", 225_000m), ("2026-10", 225_000m)),
                 [P("t1", "2026-08", 325_000m)], D(), "2026-08", "2026-10").Moves);
+
+    [Fact]
+    public void Reja__QOLDA_kamaytirilgan_oy__Diyorbek_holati() =>
+        // 30-sentabrda qo'shilgan: sentabr 28 000, to'lov 335 000 bo'lingan (28 000 + 307 000), keyin sentabr 0 qilindi.
+        Assert.Equal([new PaymentMonthRepair.Move("s1", "2026-09", "2026-10", 28_000m)],
+            PaymentMonthRepair.Plan(D(("2026-09", 0m), ("2026-10", 335_000m)),
+                [P("s1", "2026-09", 28_000m), P("s2", "2026-10", 307_000m)], D(),
+                "2026-09", "2026-10", onlyFromMonth: "2026-09").Moves);
+
+    [Fact]
+    public void Reja__onlyFromMonth_BOSHQA_oylarning_ortigiga_tegmaydi()
+    {
+        // Avgustda ham eski ortiqcha bor, lekin tahrir faqat sentabrniki — avgust o'z holicha qoladi.
+        var plan = PaymentMonthRepair.Plan(D(("2026-08", 0m), ("2026-09", 0m), ("2026-10", 335_000m)),
+            [P("a1", "2026-08", 100_000m), P("s1", "2026-09", 28_000m)], D(),
+            "2026-08", "2026-10", onlyFromMonth: "2026-09");
+        Assert.Equal([new PaymentMonthRepair.Move("s1", "2026-09", "2026-10", 28_000m)], plan.Moves);
+    }
 
     [Fact]
     public void Reja__ORQAGA_KELAJAKKA_va_OYNADAN_tashqariga_kochmaydi()

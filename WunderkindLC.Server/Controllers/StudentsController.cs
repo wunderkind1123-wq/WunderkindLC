@@ -2226,7 +2226,10 @@ public partial class StudentsController(
             .FirstOrDefaultAsync(sg => sg.StudentId == id && sg.GroupId == groupId);
         if (membership is null)
             return new GroupLedgerDto(group.Id, group.Name, group.Name, new List<GroupMonthDto>());
-        return await StudentGroupLedger.BuildAsync(db, student, group, membership);
+        var ledger = await StudentGroupLedger.BuildAsync(db, student, group, membership);
+        // To'lov oynasidagi «Taqsimlanadi» — server `PaymentIntake` bilan AYNAN bir xil manba (eski guruhlar qarzi).
+        return ledger.Months.Count == 0 ? ledger
+            : ledger with { OtherDue = await StudentGroupLedger.OtherGroupsDueAsync(db, student, group.Id) };
     }
 
     /// <summary>O'quvchiga to'lov kiritish — balansga qo'shiladi va moliyaga kirim sifatida yoziladi.
@@ -2337,6 +2340,23 @@ public partial class StudentsController(
             studentId: student.Id);
 
         await db.SaveChangesAsync();
+
+        // ORTIQCHA TO'LOV KEYINGI OYGA (2026-12-07, prod: Mahmudjonov Diyorbek). Oy hisobi KAMAYTIRILSA, shu oyga
+        // allaqachon teglangan to'lov ortiqcha bo'lib qoladi: umumiy balans to'g'ri, lekin per-guruh hisobda (to'lov
+        // oynasi, qarzdorlar, to'lov eslatmasi) keyingi oy "qisman to'langan" ko'rinardi. Misol: 30-sentabrda qo'shilgan
+        // o'quvchining 28 000 li sentabri oktabr to'lovidan 28 000 olgan, keyin sentabr 0 qilingan → oktabrda 28 000
+        // yolg'on qarz. Endi o'sha ortiqcha «To'lov oyini tuzatish» qoidasi (`PaymentMonthRepair`) bilan keyingi kam
+        // to'langan oylarga ko'chadi — FAQAT shu oydan, o'sha vositaning oynasi (maosh bazasi) chegarasida.
+        // Pul, balans, kassa o'zgarmaydi. O'quvchi qulfi hamon ushlangan; reja hisob saqlangandan KEYIN quriladi.
+        if (gid is not null && plan.NewAmount - plan.NewDiscount < plan.OldAmount - plan.OldDiscount)
+        {
+            var moved = await PaymentMonthRepair.ApplyOneAsync(db, audit, student.Id, gid, onlyFromMonth: month);
+            if (moved > 0)
+            {
+                await db.SaveChangesAsync();
+                result = result with { MovedToLaterMonths = moved };
+            }
+        }
         return result;
     }
 

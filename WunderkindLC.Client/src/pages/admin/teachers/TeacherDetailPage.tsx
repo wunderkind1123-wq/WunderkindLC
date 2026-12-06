@@ -1388,6 +1388,7 @@ export function TeacherDetailPage() {
                         <MonthTile
                           label="Chegirma (markaz)"
                           value={formatMoney(selMonthData.salaryDiscount ?? 0)}
+                          detail={discountBreakdown(selMonthData)}
                           hint={`${pctText(selMonthData.discountSalary, selMonthData.salaryDiscount)}ustozga +${formatMoney(selMonthData.discountSalary ?? 0)}`}
                         />
                       </>
@@ -2063,6 +2064,16 @@ function cashBreakdown(m: MonthSalary): string | undefined {
   if (late) parts.push(`o'tgan oylar qarzi ${formatMoney(late)}`)
   if (adv) parts.push(`avans ${formatMoney(adv)}`)
   return parts.join(' · ')
+}
+
+/**
+ * «Chegirma» tarkibi: «shu oy uchun 100 000 · o'tgan oylar chegirmasi 68 000». Chegirma KIRITILGAN oyda sanaladi
+ * (2026-12-07): maosh berilgach o'tgan oy uchun kiritilgani shu oyga qo'shiladi. Faqat kech kiritilgani bo'lsa chiqadi.
+ */
+function discountBreakdown(m: MonthSalary): string | undefined {
+  const late = m.discountLate ?? 0
+  if (!late) return undefined
+  return `shu oy uchun ${formatMoney((m.salaryDiscount ?? 0) - late)} · o'tgan oylar chegirmasi ${formatMoney(late)}`
 }
 
 /** «Hisoblandi» izohi tushgan pul bazasida: 1 136 000 + 44 000 (ushlanma bo'lsa — ayrilgani ham). */

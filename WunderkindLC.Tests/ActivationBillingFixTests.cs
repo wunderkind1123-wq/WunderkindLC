@@ -154,7 +154,7 @@ public class ActivationBillingFixTests
         Assert.NotNull(ActivationDateChange.BlockReason(sg, "2026-13-01", today));   // buzuq
         Assert.NotNull(ActivationDateChange.BlockReason(sg, "2025-09-01", today));   // 12 oydan ortiq
         var later = new StudentGroup { Status = "active", IsActive = true, ActivatedAt = "2026-09-08" };
-        Assert.NotNull(ActivationDateChange.BlockReason(later, "2026-10-01", today)); // keyingi oyga — yo'q
+        Assert.Null(ActivationDateChange.BlockReason(later, "2026-10-01", today));    // keyingi oyga — mumkin (2026-12-07; pul sharti — ForwardBlockReasonAsync)
         var trial = new StudentGroup { Status = "trial", IsActive = true, ActivatedAt = "" };
         Assert.NotNull(ActivationDateChange.BlockReason(trial, "2026-10-01", today));
         // Yopilgan oldingi davrga tegadigan sana — yo'q.
@@ -164,6 +164,50 @@ public class ActivationBillingFixTests
         };
         Assert.NotNull(ActivationDateChange.BlockReason(past, "2026-09-25", today));
         Assert.Null(ActivationDateChange.BlockReason(past, "2026-10-01", today));
+    }
+
+    [Fact]
+    public async Task Sana_KEYINGI_oyga_surilsa__otib_ketilgan_tolanmagan_oy_hisobi_BEKOR__Bahriddin_holati()
+    {
+        // Prod (2026-12-07): o'quvchi 2-dekabrda qo'shilib «30-noyabrdan» aktivlashtirilgan — noyabrga 1 darslik qarz.
+        // Admin sanani dekabrga to'g'rilay olishi kerak: noyabr hisobi bekor, dekabr hisobi yangi sanadan.
+        using var db = TestDb.Sqlite();
+        var ctx = db.Context;
+        var (s, g, m) = Setup(ctx, $"{M(-1)}-28");
+        await ctx.SaveChangesAsync();
+        await TuitionService.ChargeActivationProrateAsync(ctx, s, g, m.ActivatedAt);
+        await TuitionService.AccrueCatchUpAsync(ctx, s, g, m.ActivatedAt, m);
+        await ctx.SaveChangesAsync();
+        Assert.NotNull(await ChargeOf(ctx, s, g, M(-1)));
+
+        Assert.Null(await ActivationDateChange.ForwardBlockReasonAsync(ctx, m, $"{M(0)}-01"));
+        var r = await ActivationDateChange.ApplyAsync(ctx, s, g, m, $"{M(0)}-01");
+        await ctx.SaveChangesAsync();
+
+        Assert.Null(await ChargeOf(ctx, s, g, M(-1)));                       // o'tgan oy qarzi yo'q
+        Assert.Equal(Fee, (await ChargeOf(ctx, s, g, M(0)))!.Amount);       // joriy oy 1-sanadan — to'liq
+        Assert.Equal(-Fee, await Balance(ctx, s));
+        Assert.Contains(r.Months, c => c.Month == M(-1) && c.After is null);
+        Assert.Equal($"{M(0)}-01", (await ctx.StudentGroups.AsNoTracking().SingleAsync()).ActivatedAt);
+    }
+
+    [Fact]
+    public async Task Sana_KEYINGI_oyga__otib_ketiladigan_oyga_TOLOV_bolsa_RAD_etiladi()
+    {
+        using var db = TestDb.Sqlite();
+        var ctx = db.Context;
+        var (s, g, m) = Setup(ctx, $"{M(-1)}-28");
+        await ctx.SaveChangesAsync();
+        await TuitionService.ChargeActivationProrateAsync(ctx, s, g, m.ActivatedAt);
+        ctx.FinanceTransactions.Add(new FinanceTransaction
+        {
+            Date = $"{M(-1)}-28", Direction = "income", Category = "tuition", Amount = 50_000m,
+            StudentId = s.Id, GroupId = g.Id, Month = M(-1), Method = "cash",
+        });
+        await ctx.SaveChangesAsync();
+
+        Assert.NotNull(await ActivationDateChange.ForwardBlockReasonAsync(ctx, m, $"{M(0)}-01"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ActivationDateChange.ApplyAsync(ctx, s, g, m, $"{M(0)}-01"));
     }
 
     [Fact]

@@ -69,6 +69,25 @@ public static class SalaryLedger
         return string.CompareOrdinal(dm, cf) < 0 ? cf : dm;
     }
 
+    /// <summary>
+    /// Chegirma o'zgarishi (<see cref="ChargeDiscountEvent"/>) «maoshga tushgan pul» bazasida QAYSI OYGA kiradi — SOF qoida
+    /// (egasining qarori, 2026-12-07: "chegirma ham kiritilgan oyda; kech kiritilgani o'tgan oy chegirmasi bo'lib yangi oyga").
+    /// <list type="bullet">
+    /// <item>Chegirma oyi <paramref name="cashFrom"/> dan OLDIN — <c>null</c> (u oylar eski bazada hisoblangan).</item>
+    /// <item>Aks holda — max(chegirma oyi, kiritilgan oy): oldindan yozilgan (dekabr hisobi noyabrda) — o'z oyida; KECH
+    /// kiritilgani (noyabr chegirmasi 5-dekabrda) — dekabrda. Berilgan oy maoshi keyin o'zgarmaydi.</item>
+    /// </list>
+    /// </summary>
+    public static string? DiscountCashMonthOf(string? date, string? forMonth, string? cashFrom)
+    {
+        if (cashFrom is not { Length: >= 7 } || forMonth is not { Length: >= 7 }) return null;
+        var fm = forMonth[..7];
+        if (string.CompareOrdinal(fm, cashFrom[..7]) < 0) return null;
+        if (date is not { Length: >= 7 }) return fm;
+        var dm = date[..7];
+        return string.CompareOrdinal(dm, fm) > 0 ? dm : fm;
+    }
+
     /// <summary>Oy bazasi turi: "cash" (maoshga tushgan pul) | "charged" (hisoblangan to'liq oylik) | "collected" (eski).</summary>
     public static string BaseKind(string month, string? chargedFrom, string? cashFrom) =>
         UsesCashBase(month, cashFrom) ? "cash" : UsesChargedBase(month, chargedFrom) ? "charged" : "collected";
@@ -538,6 +557,7 @@ public static class SalaryLedger
         decimal TotalDisc(string month) => bases.Disc is null ? 0m : Weighted(bases.Disc, month);
         decimal TotalCashLate(string month) => bases.CashLate is null ? 0m : Weighted(bases.CashLate, month);
         decimal TotalCashAdvance(string month) => bases.CashAdvance is null ? 0m : Weighted(bases.CashAdvance, month);
+        decimal TotalDiscLate(string month) => bases.DiscLate is null ? 0m : Weighted(bases.DiscLate, month);
 
         // Kurs nomlari (breakdown uchun).
         var courseIds = groups.Where(g => !string.IsNullOrEmpty(g.CourseId)).Select(g => g.CourseId).Distinct().ToList();
@@ -596,7 +616,7 @@ public static class SalaryLedger
             decimal monthCharged = 0m, grossPotential = 0m;
             decimal monthSalaryBase = 0m;
             // «MAOSHGA TUSHGAN PUL» tarkibi (faqat tushgan pul bazasi oylarida): pul (− vozvrat) va markaz ko'targan chegirma.
-            decimal monthCash = 0m, monthDisc = 0m, monthCashSalary = 0m, monthDiscSalary = 0m, monthCashLate = 0m, monthCashAdvance = 0m;
+            decimal monthCash = 0m, monthDisc = 0m, monthCashSalary = 0m, monthDiscSalary = 0m, monthCashLate = 0m, monthCashAdvance = 0m, monthDiscLate = 0m;
             var isCash = bases.IsCash(month);
             // «HOZIR CHIQADIGAN» oylik — o'sha foiz/ushlanmalar, lekin baza HAQIQATAN TUSHGAN pul
             // (hisoblangan baza ishlatilgan oylarda o'qituvchiga ko'rsatiladi: qarzdorlar to'lasa qancha qo'shiladi).
@@ -647,6 +667,7 @@ public static class SalaryLedger
                         monthCash += c;
                         monthCashLate += (bases.CashLate?.GetValueOrDefault((month, g.Id), 0m) ?? 0m) * share;
                         monthCashAdvance += (bases.CashAdvance?.GetValueOrDefault((month, g.Id), 0m) ?? 0m) * share;
+                        monthDiscLate += (bases.DiscLate?.GetValueOrDefault((month, g.Id), 0m) ?? 0m) * share;
                         monthDisc += dd;
                         // Ekrandagi ikki bosqich: «tushgan pul × foiz» + «chegirma × foiz» (yig'indisi = contribution).
                         monthCashSalary += c * pct / 100m;
@@ -756,6 +777,7 @@ public static class SalaryLedger
                     monthCash = TotalCash(month);
                     monthCashLate = TotalCashLate(month);
                     monthCashAdvance = TotalCashAdvance(month);
+                    monthDiscLate = TotalDiscLate(month);
                     monthDisc = TotalDisc(month);
                     monthCashSalary = monthCash * teacher.SalaryPercent / 100m;
                     monthDiscSalary = monthDisc * teacher.SalaryPercent / 100m;
@@ -881,7 +903,8 @@ public static class SalaryLedger
                 CashSalary: isCash ? decimal.Round(monthCashSalary, 2) : 0m,
                 DiscountSalary: isCash ? decimal.Round(monthDiscSalary, 2) : 0m,
                 CashLate: isCash ? decimal.Round(monthCashLate, 2) : 0m,
-                CashAdvance: isCash ? decimal.Round(monthCashAdvance, 2) : 0m));
+                CashAdvance: isCash ? decimal.Round(monthCashAdvance, 2) : 0m,
+                DiscountLate: isCash ? decimal.Round(monthDiscLate, 2) : 0m));
         }
 
         var totalExpected = months.Sum(m => m.Expected);
@@ -956,7 +979,8 @@ public static class SalaryLedger
         Dictionary<(string month, string groupId), decimal>? Cash = null,
         Dictionary<(string month, string groupId), decimal>? Disc = null,
         Dictionary<(string month, string groupId), decimal>? CashLate = null,
-        Dictionary<(string month, string groupId), decimal>? CashAdvance = null)
+        Dictionary<(string month, string groupId), decimal>? CashAdvance = null,
+        Dictionary<(string month, string groupId), decimal>? DiscLate = null)
     {
         /// <summary>Shu oy "maoshga tushgan pul" bazasidami.</summary>
         public bool IsCash(string month) => UsesCashBase(month, CashFrom);
@@ -1103,13 +1127,6 @@ public static class SalaryLedger
             .Select(c => new { c.StudentId, c.GroupId, c.Month, c.Amount, c.Discount })
             .ToListAsync();
 
-        // CHEGIRMA (to'liq − sof) — «maoshga tushgan pul» bazasida markaz ko'taradi va bazaga QO'SHILADI (2026-11-04).
-        var disc = new Dictionary<(string month, string groupId), decimal>();
-        void AddDisc(string month, string groupId, decimal amount)
-        {
-            if (amount != 0m) disc[(month, groupId)] = disc.GetValueOrDefault((month, groupId), 0m) + amount;
-        }
-
         var untaggedChargeByStudentMonth = new Dictionary<(string, string), (decimal Eff, decimal Gross)>();
         foreach (var c in chargeRows)
         {
@@ -1122,7 +1139,6 @@ public static class SalaryLedger
                 if (!tgIds.Contains(c.GroupId)) continue;
                 if (eff > 0) AddCharge(c.Month, c.GroupId, eff);   // 100% chegirma — "potensial"ga kirmaydi
                 if (full > 0) AddGross(c.Month, c.GroupId, full);
-                if (full > 0) AddDisc(c.Month, c.GroupId, full - Math.Max(0m, eff));
             }
             else
             {
@@ -1144,7 +1160,6 @@ public static class SalaryLedger
                 if (fee <= 0) continue;
                 if (amount.Eff != 0m) AddCharge(month, m.GroupId, amount.Eff * fee / denom);
                 if (amount.Gross != 0m) AddGross(month, m.GroupId, amount.Gross * fee / denom);
-                if (amount.Gross != 0m) AddDisc(month, m.GroupId, (amount.Gross - amount.Eff) * fee / denom);
             }
         }
 
@@ -1206,6 +1221,57 @@ public static class SalaryLedger
             }
         }
 
+        // ---------- CHEGIRMA — KIRITILGAN oy bo'yicha (2026-12-07) ----------
+        // Markaz ko'taradigan chegirma (to'liq − sof) bazaga QO'SHILADI (2026-11-04). Manba — chegirma O'ZGARISHLARI jurnali
+        // (`ChargeDiscountEvent`, AppDbContext o'zi yozadi): oy = max(chegirma oyi, kiritilgan oy) — `DiscountCashMonthOf`.
+        // Ilgari hisob qatorining HOZIRGI chegirmasi o'z oyiga yozilardi: maosh berilgach kiritilgan chegirma berilgan oyda
+        // «qoldiq» paydo qilardi. `discLate` — o'tgan oylar uchun KECH kiritilgan qismi (faqat ko'rsatish).
+        var disc = new Dictionary<(string month, string groupId), decimal>();
+        var discLate = new Dictionary<(string month, string groupId), decimal>();
+        if (cashMonths.Count > 0)
+        {
+            var dcf = cashFrom![..7];
+            var firstCash = cashMonths[0];
+            var lastCash = cashMonths[^1];
+            var lastCashDate = $"{lastCash}-31";
+            var firstCashDate = $"{firstCash}-01";
+            // SQL'da qo'pol filtr (chegirma oyi [cashFrom .. oxirgi oy], kiritilgan kun oxirgi oydan keyin emas), aniq oy — xotirada.
+            var events = await db.ChargeDiscountEvents.AsNoTracking()
+                .Where(e => studentIds.Contains(e.StudentId)
+                            && string.Compare(e.Month, dcf) >= 0 && string.Compare(e.Month, lastCash) <= 0
+                            && string.Compare(e.Date, lastCashDate) <= 0
+                            && (string.Compare(e.Month, firstCash) >= 0 || string.Compare(e.Date, firstCashDate) >= 0))
+                .Select(e => new { e.StudentId, e.GroupId, e.Month, e.Date, e.Delta })
+                .ToListAsync();
+            var discMonthSet = cashMonths.ToHashSet(StringComparer.Ordinal);
+            foreach (var e in events)
+            {
+                var cm = DiscountCashMonthOf(e.Date, e.Month, cashFrom);
+                if (cm is null || !discMonthSet.Contains(cm) || e.Delta == 0m) continue;
+                var late = string.CompareOrdinal(e.Month, cm) < 0;
+                void AddDisc(string gid, decimal part)
+                {
+                    disc[(cm, gid)] = disc.GetValueOrDefault((cm, gid), 0m) + part;
+                    if (late) discLate[(cm, gid)] = discLate.GetValueOrDefault((cm, gid), 0m) + part;
+                }
+                if (!string.IsNullOrEmpty(e.GroupId))
+                {
+                    if (tgIds.Contains(e.GroupId)) AddDisc(e.GroupId, e.Delta);
+                    continue;
+                }
+                // Teglanmagan (eski) qator — hisoblar bilan AYNAN bir xil: chegirma oyida billable guruhlar narxi nisbatida.
+                if (!membsByStudent.TryGetValue(e.StudentId, out var membs)) continue;
+                var active = membs.Where(m => BillableInMonth(m, e.Month)).ToList();
+                var denom = active.Sum(m => feeByGroup.GetValueOrDefault(m.GroupId, 0m));
+                if (denom <= 0) continue;
+                foreach (var m in active.Where(m => tgIds.Contains(m.GroupId)))
+                {
+                    var fee = feeByGroup.GetValueOrDefault(m.GroupId, 0m);
+                    if (fee > 0) AddDisc(m.GroupId, e.Delta * fee / denom);
+                }
+            }
+        }
+
         // Yaxlitlash.
         foreach (var key in result.Keys.ToList())
             result[key] = decimal.Round(result[key], 2);
@@ -1215,6 +1281,8 @@ public static class SalaryLedger
             cash[key] = decimal.Round(cash[key], 2);
         foreach (var key in disc.Keys.ToList())
             disc[key] = decimal.Round(disc[key], 2);
+        foreach (var key in discLate.Keys.ToList())
+            discLate[key] = decimal.Round(discLate[key], 2);
 
         // Foiz bazasi oyga qarab: maoshga tushgan pul (+ chegirma) › hisoblangan to'liq oylik › yig'ilgan.
         var salaryBase = new Dictionary<(string month, string groupId), decimal>();
@@ -1225,6 +1293,6 @@ public static class SalaryLedger
         foreach (var key in cash.Keys.Concat(disc.Keys).Where(k => UsesCashBase(k.month, cashFrom)).Distinct())
             // Vozvrat ko'p bo'lgan oyda baza manfiy bo'lmaydi (maosh manfiy bo'lmasin).
             salaryBase[key] = Math.Max(0m, decimal.Round(cash.GetValueOrDefault(key) + disc.GetValueOrDefault(key), 2));
-        return new PercentBases(result, charged, salaryBase, chargedFrom, cashFrom, gross, cash, disc, cashLate, cashAdvance);
+        return new PercentBases(result, charged, salaryBase, chargedFrom, cashFrom, gross, cash, disc, cashLate, cashAdvance, discLate);
     }
 }

@@ -32,7 +32,7 @@ import { balanceTextCls, formatMoney, cn, apiErrorMessage } from '@/lib/utils'
 import { newRequestId } from '@/lib/requestId'
 import { cashboxOptionLabel, showCashboxPicker, useCashboxOptions } from '@/hooks/useCashboxOptions'
 import { todayIso } from '@/lib/month'
-import { splitPayment } from '@/lib/paymentSplit'
+import { splitPartLabel, splitPayment, type OtherDueRow } from '@/lib/paymentSplit'
 
 interface Props {
   open: boolean
@@ -90,6 +90,8 @@ export function TransactionFormModal({ open, onClose, onSubmit, initial, preset,
   const [tuitionTeacherId, setTuitionTeacherId] = useState('')
   // Oylar holati: guruh tanlangan bo'lsa — SHU GURUH hisobi (`getGroupLedger`), aks holda umumiy.
   const [ledgerMonths, setLedgerMonths] = useState<LedgerRow[]>([])
+  /** Chiqib ketilgan guruhlardagi qarz — «Taqsimlanadi» ko'rinishi uchun (server `otherDue`). */
+  const [otherDue, setOtherDue] = useState<OtherDueRow[]>([])
   /** Eskirgan javob (tez almashtirilgan o'quvchi/guruh) yangisini bosib ketmasin. */
   const ledgerReqRef = useRef(0)
   // Tanlangan o'quvchining BALANSI (manfiy = qarz, musbat = haqdorlik). null = hali yuklanmagan.
@@ -231,12 +233,14 @@ export function TransactionFormModal({ open, onClose, onSubmit, initial, preset,
   const onStudentChange = (id: string, groupId: string = classId) => {
     setForm((f) => ({ ...f, studentId: id || undefined, month: undefined }))
     setLedgerMonths([])
+    setOtherDue([])
     setStudentBalance(null)
     const req = ++ledgerReqRef.current
     if (!id) return
-    const applyRows = (rows: LedgerRow[]) => {
+    const applyRows = (rows: LedgerRow[], other: OtherDueRow[] = []) => {
       if (req !== ledgerReqRef.current) return
       setLedgerMonths(rows)
+      setOtherDue(other)
       const due = rows.find((m) => m.remaining > 0)
       const target = due ?? rows[rows.length - 1]
       setForm((f) => ({
@@ -257,7 +261,7 @@ export function TransactionFormModal({ open, onClose, onSubmit, initial, preset,
       .catch(fail)
     if (groupId)
       getGroupLedger(id, groupId)
-        .then((l) => applyRows(l.months.map(toRow)))
+        .then((l) => applyRows(l.months.map(toRow), l.otherDue ?? []))
         .catch(fail)
   }
 
@@ -278,6 +282,7 @@ export function TransactionFormModal({ open, onClose, onSubmit, initial, preset,
         if (req !== ledgerReqRef.current) return
         const rows = l.months.map(toRow)
         setLedgerMonths(rows)
+        setOtherDue(l.otherDue ?? [])
         const cur = rows.find((x) => x.month === keepMonth)
         setForm((f) => ({ ...f, month: keepMonth, amount: cur && cur.remaining > 0 ? cur.remaining : null }))
       })
@@ -1009,10 +1014,10 @@ export function TransactionFormModal({ open, onClose, onSubmit, initial, preset,
             // Summa tanlangan oy qoldig'idan oshsa server ortig'ini keyingi oylarga yozadi (`PaymentMonthSplit`).
             showTuition && classId && form.month && (form.amount ?? 0) > 0
               ? (() => {
-                  const split = splitPayment(ledgerMonths, form.month, form.amount ?? 0)
+                  const split = splitPayment(ledgerMonths, form.month, form.amount ?? 0, otherDue)
                   return split.length > 1 ? (
                     <span className="text-brand-700">
-                      Taqsimlanadi: {split.map((p) => `${formatMonth(p.month)} — ${formatMoney(p.amount)}`).join(' · ')}
+                      Taqsimlanadi: {split.map((p) => splitPartLabel(p, formatMonth, formatMoney)).join(' · ')}
                     </span>
                   ) : undefined
                 })()

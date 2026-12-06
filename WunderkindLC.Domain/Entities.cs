@@ -1783,6 +1783,31 @@ public class MonthlyCharge
     public bool Locked { get; set; }
 }
 
+/// <summary>
+/// OY HISOBI CHEGIRMASINING O'ZGARISHI — QACHON kiritilgani bilan (2026-12-07, egasining qarori).
+///
+/// <para>Ustoz maoshi «maoshga tushgan pul» bazasida chegirmani ham qo'shadi. Ilgari chegirma o'zi tegishli OYGA
+/// yozilardi: noyabr maoshi 3-dekabrda berilgach 5-dekabrda noyabr uchun chegirma kiritilsa, berilgan noyabr maoshida
+/// keyin «qoldiq» paydo bo'lardi. Endi chegirma ham to'lov kabi KIRITILGAN oyda sanaladi: kech kiritilgani yangi oy
+/// maoshiga «o'tgan oylar chegirmasi» bo'lib qo'shiladi (<c>SalaryLedger</c>, oy = max(<see cref="Month"/>, <see cref="Date"/> oyi)).</para>
+///
+/// <para>⚠️ Qo'lda YOZILMAYDI: <c>AppDbContext.SaveChanges</c> har <see cref="MonthlyCharge"/> qo'shilishi/o'zgarishi/
+/// o'chirilishida o'zi yozadi (<c>ChargeDiscountLog</c>) — chegirmani o'zgartiradigan o'nlab joyning birortasi unutilmasin.
+/// Bitta (o'quvchi, guruh, oy) bo'yicha <see cref="Delta"/> yig'indisi = qatorning hozirgi chegirmasi (to'liq − sof, 0..Amount).</para>
+/// </summary>
+public class ChargeDiscountEvent
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string StudentId { get; set; } = string.Empty;
+    public string? GroupId { get; set; }
+    /// <summary>Chegirma QAYSI OY hisobiga ("YYYY-MM").</summary>
+    public string Month { get; set; } = string.Empty;
+    /// <summary>Chegirma o'zgarishi (+ berildi, − olib tashlandi).</summary>
+    public decimal Delta { get; set; }
+    /// <summary>KIRITILGAN kun ("YYYY-MM-DD", markaz vaqti).</summary>
+    public string Date { get; set; } = string.Empty;
+}
+
 /// <summary>Moliyaviy amal — kirim yoki chiqim.</summary>
 /// <summary>
 /// REJALASHTIRILGAN XARAJAT (Moliya → «Rejalashtirilgan xarajatlar», edutizim

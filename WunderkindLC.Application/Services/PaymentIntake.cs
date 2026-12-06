@@ -142,8 +142,12 @@ public static class PaymentIntake
             if (membership is not null)
             {
                 var ledger = await StudentGroupLedger.BuildAsync(db, student, payGroup, membership);
+                // Chiqib ketilgan guruhlarning shu va keyingi oylardagi qarzi — keyingi oyga o'tishdan OLDIN
+                // (guruh almashtirilgan oy, `PaymentMonthSplit` «ESKI GURUHLAR QARZI»). Sinov/bo'sh hisobda kerak emas.
+                var others = ledger.Months.Count == 0 ? []
+                    : await StudentGroupLedger.OtherGroupsDueAsync(db, student, payGroup.Id);
                 split = PaymentMonthSplit.Allocate(
-                    ledger.Months.Select(m => (m.Month, m.Remaining)).ToList(), month, req.Amount);
+                    ledger.Months.Select(m => (m.Month, m.Remaining)).ToList(), month, req.Amount, others);
             }
         }
 
@@ -153,7 +157,7 @@ public static class PaymentIntake
         // AVANS bo'lib turadi va aktivlashtirilganda odatdagidek hisobga o'tadi (`EnsureChargeAsync`).
         // Taqsimlangan to'lovda HAR qism oyi uchun — o'sha oy to'g'ridan-to'g'ri tanlangandagi qoida bilan.
         foreach (var part in split)
-            await TuitionService.EnsureChargeAsync(db, student, groupId, part.Month);
+            await TuitionService.EnsureChargeAsync(db, student, part.GroupId ?? groupId, part.Month);
 
         student.Balance += req.Amount;
 
@@ -177,10 +181,11 @@ public static class PaymentIntake
             Category = "tuition",
             Amount = part.Amount,
             StudentId = student.Id,
-            GroupId = groupId,
+            // Eski guruh qarzini yopgan qism — o'sha guruhga (ustoz maoshi ham o'sha guruhdan hisoblanadi).
+            GroupId = part.GroupId ?? groupId,
             Month = part.Month,
             Note = $"O'quvchi to'lovi ({part.Month})"
-                + (groupName is null ? "" : $" [{groupName}]")
+                + ((part.GroupName ?? groupName) is { } gn ? $" [{gn}]" : "")
                 + $" — {student.FullName}" + splitNote,
             Comment = string.IsNullOrWhiteSpace(req.Comment) ? null : req.Comment.Trim(),
             Method = string.IsNullOrWhiteSpace(req.Method) ? null : req.Method.Trim().ToLowerInvariant(),

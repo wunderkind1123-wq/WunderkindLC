@@ -1324,7 +1324,8 @@ public partial class ClassesController(AppDbContext db, AuditService audit, ILog
         var sg = await db.StudentGroups
             .FirstOrDefaultAsync(x => x.GroupId == id && x.StudentId == studentId && x.IsActive);
         if (sg is null) return NotFound(new { message = "Faol a'zolik topilmadi" });
-        var reason = ActivationDateChange.BlockReason(sg, req.Date, AppClock.Today);
+        var reason = ActivationDateChange.BlockReason(sg, req.Date, AppClock.Today)
+                     ?? await ActivationDateChange.ForwardBlockReasonAsync(db, sg, req.Date!);
         if (reason is not null) return BadRequest(new { message = reason });
         var s = await db.Students.FindAsync(studentId);
         if (s is null) return NotFound(new { message = "O'quvchi topilmadi" });

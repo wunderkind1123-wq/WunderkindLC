@@ -170,6 +170,41 @@ public static class StudentGroupLedger
         return new GroupLedgerDto(group.Id, group.Name, courseName, months);
     }
 
+    /// <summary>
+    /// O'quvchi CHIQIB KETGAN (yopilgan a'zolik) guruhlardagi muddati kelgan (joriy oygacha) to'lanmagan oylar —
+    /// to'lov ortig'i keyingi oyga o'tishdan OLDIN shularni yopadi (<see cref="PaymentMonthSplit"/>, guruh almashtirilgan
+    /// oy). Hozir o'qiyotgan (tirik a'zolik) guruhlar ATAYIN kirmaydi. Qatorlar to'lov oynasidagi per-guruh hisob
+    /// bilan AYNAN bir xil (<see cref="BuildAsync"/>).
+    /// </summary>
+    public static async Task<List<OtherGroupDueDto>> OtherGroupsDueAsync(IAppDbContext db, Student student, string excludeGroupId)
+    {
+        var mems = await db.StudentGroups.AsNoTracking()
+            .Where(sg => sg.StudentId == student.Id && sg.GroupId != excludeGroupId && !sg.IsActive && sg.Status != "trial")
+            .ToListAsync();
+        if (mems.Count == 0) return [];
+        var gids = mems.Select(m => m.GroupId).Distinct().ToList();
+        var groups = await db.Classes.AsNoTracking().Where(c => gids.Contains(c.Id)).ToDictionaryAsync(c => c.Id);
+        var book = await DiscountBook.LoadForStudentAsync(db, student.Id);
+        var current = TuitionService.CurrentMonth();
+        // ⚠️ Faqat HAQIQIY hisob qatori bor oylar: yopilgan a'zolikda hisobsiz oy ledger'da faqat narxdan PREVIEW —
+        // balansda bunday qarz yo'q, unga pul yozilsa u yopiq guruhda "avans" bo'lib qotib qolardi.
+        var charged = (await db.MonthlyCharges.AsNoTracking()
+                .Where(c => c.StudentId == student.Id && c.GroupId != null && gids.Contains(c.GroupId))
+                .Select(c => new { c.GroupId, c.Month }).ToListAsync())
+            .Select(c => (c.GroupId!, c.Month)).ToHashSet();
+        var result = new List<OtherGroupDueDto>();
+        foreach (var m in mems)
+        {
+            if (!groups.TryGetValue(m.GroupId, out var g)) continue;
+            var ledger = await BuildAsync(db, student, g, m, book);
+            result.AddRange(ledger.Months
+                .Where(x => x.Remaining > 0m && string.CompareOrdinal(x.Month, current) <= 0
+                            && charged.Contains((g.Id, x.Month)))
+                .Select(x => new OtherGroupDueDto(g.Id, g.Name, x.Month, x.Remaining)));
+        }
+        return result;
+    }
+
     /// <summary>Aktivlashtirilgan oyning qisman narxi — <see cref="TuitionService.ChargeActivationProrateAsync"/>
     /// bilan AYNAN bir formula: qolgan darslar soni <see cref="TuitionService.ProratedLessonCharge"/> ga beriladi
     /// (12+ dars yoki to'liq oy → to'liq oylik; aks holda kurs `LessonPrice`i × dars, u yo'q bo'lsa pro-rata).</summary>

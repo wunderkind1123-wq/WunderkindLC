@@ -69,4 +69,28 @@ describe("splitPayment — to'lovni oylarga taqsimlash", () => {
       { month: '2026-11', amount: 25_000 },
     ])
   })
+
+  it("eski guruhlar qarzi keyingi oydan OLDIN yopiladi (server testlari bilan bir xil)", () => {
+    const rows = [
+      { month: '2026-11', remaining: 196_000 },
+      { month: '2026-12', remaining: 335_000 },
+    ]
+    const others = [
+      { groupId: 'bek', groupName: 'Bekzodbek teacher | Intermediate', month: '2026-11', remaining: 125_000 },
+      { groupId: 'diy', groupName: 'Diyorbek teacher | Intermediate', month: '2026-11', remaining: 14_000 },
+    ]
+    expect(splitPayment(rows, '2026-11', 435_000, others)).toEqual([
+      { month: '2026-11', amount: 196_000 },
+      { month: '2026-11', amount: 125_000, groupId: 'bek', groupName: 'Bekzodbek teacher | Intermediate' },
+      { month: '2026-11', amount: 14_000, groupId: 'diy', groupName: 'Diyorbek teacher | Intermediate' },
+      { month: '2026-12', amount: 100_000 },
+    ])
+    // Tanlangan oydan OLDINGI eski qarzga tegilmaydi.
+    expect(
+      splitPayment(rows, '2026-11', 335_000, [{ groupId: 'bek', groupName: 'B', month: '2026-10', remaining: 125_000 }]),
+    ).toEqual([
+      { month: '2026-11', amount: 196_000 },
+      { month: '2026-12', amount: 139_000 },
+    ])
+  })
 })
