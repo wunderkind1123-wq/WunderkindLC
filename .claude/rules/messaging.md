@@ -60,6 +60,7 @@ ulangan ota-onalar soni), lekin chat darvozasidan TASHQARIDA — `messages.broad
 
 Kod: `Application/Services/Messaging/*`, `MessagingController` (`api/admin/messaging`), `Server/Crm/CrmMessagingSetup.cs`.
 ⚠️ 2026-11-30: avto-xabar qoidalari UI — **Sozlamalar → Avtoxabarlar** (`settings.md` §6); «Telegram xabarlar» sahifasida «Avto xabarlar» tabi YO'Q.
+⚠️ 2026-11-30: USTOZLARGA operativ xabarlar (davomat eslatmasi, jarima, topshiriqlar, yangi o'quvchi, qarzdorlar, support) — sozlamasi Avtoxabarlar → «Ustozlar» (`settings.md` §6.1, `TeacherMessageSettings`); yuborish to'g'ridan-to'g'ri (`TeacherNotify`), outbox EMAS.
 Testlar: `TelegramHtmlTests`, `MessageDeliveryWorkerTests`, `MessageAudienceTests`, `MessagingFlowTests`, `MessagingRbacTests`.
 Migratsiya (integrator): `CrmMessaging` + `docs/migrations/Phase2.sql`.
 

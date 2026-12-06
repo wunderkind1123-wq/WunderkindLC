@@ -17,7 +17,6 @@ import { SettingToggle } from './SettingToggle'
 interface Form {
   disciplineEnabled: boolean
   deadlineMinutes: number | null
-  reminders: string
   escalateEnabled: boolean
   fineEnabled: boolean
   fineAmount: number | null
@@ -52,7 +51,6 @@ export function AttendanceDisciplineModal({ open, onClose }: { open: boolean; on
         setForm({
           disciplineEnabled: s.disciplineEnabled,
           deadlineMinutes: s.deadlineMinutes,
-          reminders: s.reminderMinutes.join(', '),
           escalateEnabled: s.escalateEnabled,
           fineEnabled: s.fineEnabled,
           fineAmount: s.fineAmount,
@@ -80,11 +78,6 @@ export function AttendanceDisciplineModal({ open, onClose }: { open: boolean; on
       setError('Davomat muddatini kiriting')
       return
     }
-    const parts = form.reminders.split(',').map((x) => x.trim()).filter(Boolean)
-    if (parts.some((x) => !/^\d+$/.test(x))) {
-      setError("Eslatmalar daqiqada, vergul bilan yoziladi (masalan: 5, 10)")
-      return
-    }
     setSaving(true)
     setError(null)
     try {
@@ -92,7 +85,8 @@ export function AttendanceDisciplineModal({ open, onClose }: { open: boolean; on
         ...loaded,
         disciplineEnabled: form.disciplineEnabled,
         deadlineMinutes: form.deadlineMinutes,
-        reminderMinutes: parts.map(Number),
+        // 2026-11-30: eslatma daqiqalari — Avtoxabarlar → Ustozlar (bu yerda tahrirlanmaydi, server e'tiborsiz qoldiradi).
+        reminderMinutes: [],
         escalateEnabled: form.escalateEnabled,
         fineEnabled: form.fineEnabled,
         fineAmount: form.fineAmount ?? 0,
@@ -134,7 +128,7 @@ export function AttendanceDisciplineModal({ open, onClose }: { open: boolean; on
           <SettingToggle
             icon={ShieldAlert}
             title="Davomat intizomini yoqish"
-            desc="O'qituvchiga dars paytida eslatma, muddat o'tsa administratorlarga xabar va jarima."
+            desc="Davomat muddati, muddat o'tsa administratorlarga xabar va jarima. Ustozga eslatmalar va jarima xabari — Sozlamalar → Avtoxabarlar → Ustozlar."
             checked={form.disciplineEnabled}
             onChange={(v) => set({ disciplineEnabled: v })}
           />
@@ -153,16 +147,12 @@ export function AttendanceDisciplineModal({ open, onClose }: { open: boolean; on
               <span className="text-sm text-slate-600">daqiqa</span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 px-3 py-2.5">
-              <BellRing className="h-4 w-4 text-slate-400" />
-              <span className="text-sm text-slate-600">O'qituvchiga eslatma (daqiqa, vergul bilan)</span>
-              <input
-                value={form.reminders}
-                onChange={(e) => set({ reminders: e.target.value })}
-                placeholder="5, 10"
-                inputMode="numeric"
-                className={cn(inputCls, 'w-32')}
-              />
+            <div className="flex items-start gap-3 rounded-lg bg-slate-50 px-3 py-2.5">
+              <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span className="text-sm text-slate-600">
+                Ustozga davomat eslatmalari (vaqti, matni) va jarima xabari endi{' '}
+                <b>Sozlamalar → Avtoxabarlar → Ustozlar</b> bo'limida sozlanadi.
+              </span>
             </div>
 
             <SettingToggle

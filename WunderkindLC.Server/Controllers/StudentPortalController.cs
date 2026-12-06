@@ -1204,9 +1204,8 @@ public partial class StudentPortalController(
                 ? BadRequest(new { message = "Bu vaqt allaqachon band qilingan" })
                 : NotFound();
         // O'qituvchiga bildirish — ilgari bron hech kimga ko'rinmasdi (o'qituvchi faqat ro'yxatni ochganda bilardi).
-        var teacher = await db.Teachers.AsNoTracking().FirstOrDefaultAsync(t => t.Id == target.TeacherId);
-        await SupportService.NotifyAsync(db, teacher?.UserId,
-            "Yangi support bron", $"{s.FullName} {SupportService.When(target)} ga support darsini bron qildi.");
+        // 2026-11-30: matn va yoqish/o'chirish — Sozlamalar → Avtoxabarlar → Ustozlar.
+        await TeacherEventMessages.SupportAsync(db, target.TeacherId, booked: true, s.FullName, SupportService.When(target));
         return NoContent();
     }
 
@@ -1224,9 +1223,8 @@ public partial class StudentPortalController(
         slot.BookedAt = null;
         await db.SaveChangesAsync();
         // O'qituvchiga bildirish — u bo'shagan vaqtga o'quvchini kutib o'tirmasin.
-        var teacher = await db.Teachers.AsNoTracking().FirstOrDefaultAsync(t => t.Id == slot.TeacherId);
-        await SupportService.NotifyAsync(db, teacher?.UserId,
-            "Support bron bekor qilindi", $"{s.FullName} {SupportService.When(slot)} dagi support bronini bekor qildi.");
+        // 2026-11-30: matn va yoqish/o'chirish — Sozlamalar → Avtoxabarlar → Ustozlar.
+        await TeacherEventMessages.SupportAsync(db, slot.TeacherId, booked: false, s.FullName, SupportService.When(slot));
         return NoContent();
     }
 

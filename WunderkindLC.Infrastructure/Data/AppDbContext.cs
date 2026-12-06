@@ -193,6 +193,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SmsQueueJob> SmsQueueJobs => Set<SmsQueueJob>();
     public DbSet<SmsQueueItem> SmsQueueItems => Set<SmsQueueItem>();
     public DbSet<BackgroundJobRun> BackgroundJobRuns => Set<BackgroundJobRun>();
+    public DbSet<OperationalMessageSetting> OperationalMessageSettings => Set<OperationalMessageSetting>();
     // Ommaviy davomat xabarlari navbati (bazada — restartda qolgani yuboriladi). Entities.AttendanceNotify.cs
     public DbSet<AttendanceNotifyItem> AttendanceNotifyItems => Set<AttendanceNotifyItem>();
 
@@ -1126,6 +1127,16 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         b.Entity<BackgroundJobRun>().HasKey(x => x.Key);
         b.Entity<BackgroundJobRun>().Property(x => x.Key).HasMaxLength(200);
         b.Entity<BackgroundJobRun>().Property(x => x.LastRunDate).HasMaxLength(10).IsConcurrencyToken();
+
+        // Ustoz/xodim operativ xabarlari sozlamalari — (Audience, Key) bo'yicha BITTA qator.
+        b.Entity<OperationalMessageSetting>().Property(x => x.Audience).HasMaxLength(20);
+        b.Entity<OperationalMessageSetting>().Property(x => x.Key).HasMaxLength(60);
+        b.Entity<OperationalMessageSetting>().Property(x => x.Times).HasMaxLength(100);
+        b.Entity<OperationalMessageSetting>().Property(x => x.Minutes).HasMaxLength(100);
+        b.Entity<OperationalMessageSetting>().Property(x => x.Weekdays).HasMaxLength(20);
+        b.Entity<OperationalMessageSetting>().Property(x => x.Template).HasMaxLength(2000);
+        b.Entity<OperationalMessageSetting>().Property(x => x.UpdatedByName).HasMaxLength(200);
+        b.Entity<OperationalMessageSetting>().HasIndex(x => new { x.Audience, x.Key }).IsUnique();
 
         // Ommaviy SMS navbati — restartda tugamagan partiya davom ettiriladi.
         b.Entity<SmsQueueJob>().HasKey(x => x.BatchId);

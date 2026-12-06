@@ -1,3 +1,4 @@
+using WunderkindLC.Application.Services;
 using WunderkindLC.Domain;
 
 namespace WunderkindLC.Application.HrTasks;
@@ -73,6 +74,19 @@ public sealed class HrTasksScheduler(IServiceScopeFactory scopes, ILogger<HrTask
             && await GuardedAsync(HrJobs.Afternoon, today, now, s => s.SendAfternoonListsAsync(today, now, ct), ct) is { } afternoon)
             result["afternoon_sent"] = afternoon;
 
+        // LC (2026-11-30): USTOZLAR ro'yxatlari — o'z kaliti va vaqti (Sozlamalar → Avtoxabarlar → Ustozlar).
+        Dictionary<string, TeacherMessageSettings.Value> tmsg;
+        using (var scope = scopes.CreateScope())
+            tmsg = await TeacherMessageSettings.LoadAsync(scope.ServiceProvider.GetRequiredService<Abstractions.IAppDbContext>(), ct);
+        var tMorning = tmsg[TeacherMessageCatalog.TasksMorning];
+        if (tMorning.Enabled && TeacherTime(tMorning) is { } tm && at >= tm
+            && await GuardedAsync(HrJobs.MorningTeachers, today, now, s => s.SendTeacherMorningListsAsync(today, now, ct), ct) is { } tMorningSent)
+            result["morning_teachers_sent"] = tMorningSent;
+        var tAfternoon = tmsg[TeacherMessageCatalog.TasksAfternoon];
+        if (tAfternoon.Enabled && TeacherTime(tAfternoon) is { } ta && at >= ta && at - ta <= AfternoonLateWindow
+            && await GuardedAsync(HrJobs.AfternoonTeachers, today, now, s => s.SendTeacherAfternoonListsAsync(today, now, ct), ct) is { } tAfternoonSent)
+            result["afternoon_teachers_sent"] = tAfternoonSent;
+
         if (at >= settings.DigestTime && settings.DigestWeekdays.Contains((short)HrRecurrenceRules.IsoWeekday(today))
             && await GuardedAsync(HrJobs.Digest, today, now, s => s.SendDigestAsync(today, now, ct), ct) is { } digest)
             result["digest_sent"] = digest;
@@ -81,7 +95,7 @@ public sealed class HrTasksScheduler(IServiceScopeFactory scopes, ILogger<HrTask
             && await GuardedAsync(HrJobs.CloseOverdue, today, now, s => s.CloseOverdueAsync(now, ct), ct) is { } closed)
             result["closed"] = closed;
 
-        if (settings.ReminderEnabled)
+        // Eslatmalar har siklda chaqiriladi: xodim/ustoz kalitlarini servis O'ZI tekshiradi (2026-11-30).
         {
             try
             {
@@ -154,6 +168,9 @@ public sealed class HrTasksScheduler(IServiceScopeFactory scopes, ILogger<HrTask
             logger.LogError(ex, "HR: xodimlar ro'yxatga qo'shilmadi");
         }
     }
+
+    private static TimeOnly? TeacherTime(TeacherMessageSettings.Value v) =>
+        v.Times.Count > 0 && TimeOnly.TryParseExact(v.Times[0], "HH:mm", out var t) ? t : null;
 
     private static HrTasksService Service(IServiceScope scope) => scope.ServiceProvider.GetRequiredService<HrTasksService>();
 

@@ -73,8 +73,26 @@ public sealed class AttendanceDisciplineService(
         CancellationToken ct = default, ILogger? log = null)
     {
         var meta = await db.CenterMeta.AsNoTracking().FirstOrDefaultAsync(ct);
-        if (meta is null || !meta.AttendanceDisciplineEnabled) return new RunResult(0, 0, 0);
-        var settings = AttendanceSettingsRules.FromMeta(meta);
+        if (meta is null) return new RunResult(0, 0, 0);
+        // 2026-11-30: ustozga eslatma va jarima XABARI — Sozlamalar → Avtoxabarlar → «Ustozlar» (TeacherMessageSettings);
+        // «Davomat intizomi» (master kalit) endi faqat jarima va administratorga xabarni boshqaradi. Eslatmalar
+        // intizom o'chiq bo'lsa ham ishlaydi.
+        var msgs = await TeacherMessageSettings.LoadAsync(db, ct);
+        var remind = msgs[TeacherMessageCatalog.AttendanceReminder];
+        var evening = msgs[TeacherMessageCatalog.AttendanceEvening];
+        var fineMsg = msgs[TeacherMessageCatalog.AttendanceFine];
+        var disciplineOn = meta.AttendanceDisciplineEnabled;
+        var reminderOn = remind.Enabled && remind.Minutes.Count > 0;
+        var eveningOn = evening.Enabled && evening.Times.Count > 0;
+        if (!disciplineOn && !reminderOn && !eveningOn) return new RunResult(0, 0, 0);
+        var baseSettings = AttendanceSettingsRules.FromMeta(meta);
+        var settings = baseSettings with
+        {
+            ReminderMinutes = reminderOn ? remind.Minutes : [],
+            FineEnabled = disciplineOn && baseSettings.FineEnabled,
+            EscalateEnabled = disciplineOn && baseSettings.EscalateEnabled,
+        };
+        var disciplineSince = disciplineOn ? meta.AttendanceDisciplineSince : null;
         // 2026-11-10: KUNLIK rejim — har dars uchun jarima YOZILMAYDI, o'rniga kuniga bitta (RunDailyAsync).
         var daily = settings.FineMode == AttendanceSettingsRules.ModeDaily;
         var deadlineHm = settings.DailyDeadline ?? "19:30";
@@ -95,18 +113,21 @@ public sealed class AttendanceDisciplineService(
                 var g = l.Group;
                 var takenAt = taken.TryGetValue(g.Id, out var t) ? t : (DateTime?)null;
                 var d = AttendanceDiscipline.Decide(todayStr, l.StartTime, now, takenAt, settings, isToday: true,
-                    meta.AttendanceDisciplineSince, meta.AttendanceFineSince);
+                    disciplineSince, meta.AttendanceFineSince);
                 if (d.Start is null) continue;
                 var teacherId = LessonAttendanceReminderService.RecipientTeacherId(l);
                 var courseName = names.Courses.GetValueOrDefault(g.CourseId ?? "", "");
+                var fish = names.Teachers.GetValueOrDefault(teacherId)?.FullName ?? "";
 
                 foreach (var m in d.DueReminders)
                 {
                     if (teacherId.Length == 0) break;
                     if (!await LessonAttendanceReminderService.TryMarkAsync(
                             db, AttendanceDiscipline.ReminderKey(g.Id, todayStr, m), todayStr, ct)) continue;
-                    var text = AttendanceDiscipline.ReminderText(g.Name, courseName, l.StartTime, d.Deadline!.Value,
-                        settings.FineEnabled && !daily, settings.FineAmount);
+                    var text = remind.Render(new Dictionary<string, string>
+                    {
+                        ["{fish}"] = fish, ["{guruh}"] = g.Name, ["{kurs}"] = courseName, ["{dars_vaqti}"] = l.StartTime,
+                    }) + AttendanceDiscipline.FineWarning(d.Deadline!.Value, settings.FineEnabled && !daily, settings.FineAmount);
                     await SendTeacherAsync(db, send, names, teacherId, "Davomat eslatmasi", text, ct);
                     reminders++;
                 }
@@ -119,9 +140,10 @@ public sealed class AttendanceDisciplineService(
                     if (fine is not null)
                     {
                         fines++;
-                        if (await LessonReminderTryMark(db, AttendanceDiscipline.FineKey(g.Id, todayStr), todayStr, ct))
+                        if (fineMsg.Enabled
+                            && await LessonReminderTryMark(db, AttendanceDiscipline.FineKey(g.Id, todayStr), todayStr, ct))
                             await SendTeacherAsync(db, send, names, teacherId, "Davomat jarimasi",
-                                AttendanceDiscipline.FineText(todayStr, g.Name, d.Deadline!.Value, fine.Amount), ct);
+                                FineMessage(fineMsg, fish, todayStr, $"{d.Deadline!.Value:HH:mm}", [g.Name], fine.Amount), ct);
                     }
                 }
 
@@ -164,7 +186,7 @@ public sealed class AttendanceDisciplineService(
                 var l = item.Lesson;
                 var takenAt = taken.TryGetValue(l.Group.Id, out var t) ? t : (DateTime?)null;
                 var d = AttendanceDiscipline.Decide(yStr, l.StartTime, now, takenAt, settings, isToday: false,
-                    meta.AttendanceDisciplineSince, meta.AttendanceFineSince);
+                    disciplineSince, meta.AttendanceFineSince);
                 var teacherId = LessonAttendanceReminderService.RecipientTeacherId(l);
                 if (!d.FineDue || teacherId.Length == 0) continue;
                 if (await TryCreateFineAsync(db, audit, l.Group, teacherId, yStr, l.StartTime, d.Deadline!.Value,
@@ -176,12 +198,66 @@ public sealed class AttendanceDisciplineService(
         // ---- KUNLIK JARIMA: bugun (muddat o'tgach, xabar bilan) va kecha (to'xtab qolishda o'tkazilgani, xabarsiz) ----
         if (daily && settings.FineEnabled && settings.FineAmount > 0)
         {
-            fines += await RunDailyAsync(db, audit, send, today, todayLessons, deadlineHm, settings, meta, now, notify: true, ct, log);
-            fines += await RunDailyAsync(db, audit, send, yesterday, yLessons, deadlineHm, settings, meta, now, notify: false, ct, log);
+            fines += await RunDailyAsync(db, audit, send, today, todayLessons, deadlineHm, settings, meta, now,
+                notify: fineMsg.Enabled ? fineMsg : null, ct, log);
+            fines += await RunDailyAsync(db, audit, send, yesterday, yLessons, deadlineHm, settings, meta, now, notify: null, ct, log);
         }
+
+        // ---- KECHKI ESLATMA (2026-11-30): belgilangan soatlarda — shu soatgacha boshlangan darsining davomati yo'q ustozga ----
+        if (eveningOn && todayLessons.Count > 0)
+            reminders += await RunEveningAsync(db, send, evening, todayStr, todayLessons, now, ct);
 
         return new RunResult(reminders, fines, escalations);
     }
+
+    /// <summary>Kechki eslatma shu oynada ketadi (server qisqa to'xtasa yo'qolmasin, uzoq to'xtasa eskisi ketmasin).</summary>
+    public static readonly TimeSpan EveningWindow = TimeSpan.FromMinutes(30);
+
+    private static async Task<int> RunEveningAsync(
+        IAppDbContext db, Func<long, string, CancellationToken, Task>? send, TeacherMessageSettings.Value evening,
+        string date, List<(AttendanceWatch.DayLesson Lesson, int Expected)> lessons, DateTime now, CancellationToken ct)
+    {
+        var due = evening.Times
+            .Select(t => (Time: t, At: AttendanceDiscipline.StartOf(date, t)))
+            .Where(x => x.At is { } at && now >= at && now < at + EveningWindow)
+            .ToList();
+        if (due.Count == 0) return 0;
+        var taken = await AttendanceTaking.FirstMarksAsync(db, date, lessons.Select(l => l.Lesson.Group.Id).ToList(), ct);
+        var names = await NamesAsync(db, lessons, ct);
+        var sent = 0;
+        foreach (var (time, at) in due)
+        {
+            var byTeacher = lessons
+                .Select(x => (Teacher: LessonAttendanceReminderService.RecipientTeacherId(x.Lesson), x.Lesson))
+                .Where(x => x.Teacher.Length > 0)
+                .GroupBy(x => x.Teacher, StringComparer.Ordinal);
+            foreach (var g in byTeacher)
+            {
+                var missing = g
+                    .Where(x => AttendanceDiscipline.StartOf(date, x.Lesson.StartTime) is { } start && start < at
+                                && !taken.ContainsKey(x.Lesson.Group.Id))
+                    .OrderBy(x => ScheduleRules.ParseTime(x.Lesson.StartTime))
+                    .Select(x => x.Lesson.Group.Name).Distinct().ToList();
+                if (missing.Count == 0 || !names.Teachers.TryGetValue(g.Key, out var teacher)) continue;
+                if (!await LessonReminderTryMark(db, $"tmsg:eve:{g.Key}:{date}:{time}", date, ct)) continue;
+                var text = evening.Render(new Dictionary<string, string>
+                {
+                    ["{fish}"] = teacher.FullName, ["{guruhlar}"] = string.Join(", ", missing),
+                });
+                await SendTeacherAsync(db, send, names, g.Key, "Davomat eslatmasi", text, ct);
+                sent++;
+            }
+        }
+        return sent;
+    }
+
+    private static string FineMessage(TeacherMessageSettings.Value msg, string fish, string date, string deadline,
+        IReadOnlyList<string> groups, decimal amount) =>
+        msg.Render(new Dictionary<string, string>
+        {
+            ["{fish}"] = fish, ["{sana}"] = AttendanceDiscipline.Dmy(date), ["{muddat}"] = deadline,
+            ["{guruhlar}"] = string.Join(", ", groups), ["{summa}"] = AuditService.Money(amount),
+        });
 
     private static Task<bool> LessonReminderTryMark(IAppDbContext db, string key, string date, CancellationToken ct) =>
         LessonAttendanceReminderService.TryMarkAsync(db, key, date, ct);
@@ -195,7 +271,7 @@ public sealed class AttendanceDisciplineService(
     private static async Task<int> RunDailyAsync(
         IAppDbContext db, AuditService audit, Func<long, string, CancellationToken, Task>? send, DateOnly day,
         List<(AttendanceWatch.DayLesson Lesson, int Expected)> lessons, string deadlineHm, AttendanceSettingsDto settings,
-        CenterMeta meta, DateTime now, bool notify, CancellationToken ct, ILogger? log)
+        CenterMeta meta, DateTime now, TeacherMessageSettings.Value? notify, CancellationToken ct, ILogger? log)
     {
         var date = day.ToString("yyyy-MM-dd");
         if (AttendanceDiscipline.StartOf(date, deadlineHm) is not { } deadline || now < deadline) return 0;
@@ -265,10 +341,10 @@ public sealed class AttendanceDisciplineService(
                     continue;
                 }
 
-                if (notify && await LessonReminderTryMark(db, AttendanceDiscipline.DailyFineKey(g.Key, date), date, ct))
+                if (notify is not null && await LessonReminderTryMark(db, AttendanceDiscipline.DailyFineKey(g.Key, date), date, ct))
                 {
                     await SendTeacherAsync(db, send, names, g.Key, "Davomat jarimasi",
-                        AttendanceDiscipline.DailyFineText(date, groupNames, deadlineHm, fine.Amount), ct);
+                        FineMessage(notify, teacher.FullName, date, deadlineHm, groupNames, fine.Amount), ct);
                 }
             }
         }

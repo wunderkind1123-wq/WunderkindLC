@@ -59,5 +59,33 @@ menyuda Future → Sozlamalar ostida QOLADI.
 Umumiy sozlamalar → **Avtoxabarlar** (`?bolim=avtoxabarlar`, panel `autoMessages` → `AutoMessagesSettings`,
 ruxsat `messages.broadcast`). Ichida — avvalgi «Telegram xabarlar» → «Avto xabarlar» tabi (`AutoMessagesTab`,
 o'zgarishsiz). O'sha tab «Telegram xabarlar» sahifasidan OLIB TASHLANDI; eski `/admin/messages?tab=avto` shu
-bo'limga yo'naltiriladi (`MessagesPage`). Hozircha FAQAT o'quvchi va ota-onalar; ustozlar va xodimlar avtoxabarlari —
-egasi keyin aytadi (bo'sh tab qo'yilmagan). Matnlardagi yo'l: «Sozlamalar → Avtoxabarlar».
+bo'limga yo'naltiriladi (`MessagesPage`). Xodimlar avtoxabarlari — egasi keyin aytadi (bo'sh tab qo'yilmagan).
+Matnlardagi yo'l: «Sozlamalar → Avtoxabarlar». Tablar `?kimga=` bilan: «O'quvchi va ota-onalar» (standart) · `ustozlar`.
+
+### 6.1. «Ustozlar» tabi (2026-11-30, egasi)
+
+Egasi: «ustozlarga avtoxabarlar bo'limi — hozirgi xabarlarning sozlamasi: qachon, qaysi vaqt, qaysi shart bilan, kimga».
+Qarorlari: (1) ustoz xabarlarining sozlamasi eski joylardan KO'CHIRILDI (bir narsa ikki joyda turmaydi); jarima summasi/
+muddati «Davomat intizomi»da QOLDI; (2) topshiriq xabarlari ustozlar uchun ALOHIDA (xodimlarniki «Topshiriqlar →
+Sozlamalar»da); (3) har kartada yoqish/o'chirish + vaqt/shart + matn (tokenli); (4) yangi xabarlar ham qo'shildi
+(standart O'CHIQ): guruhga yangi o'quvchi, qarzdorlar ro'yxati. **Kechki davomat eslatmasi** — standart YOQIQ, 17:00 · 18:30 · 19:30
+(egasi, 2026-12-07: «17:00 dan davomat qilmagan ustozga xabar borsin»): shu soatgacha boshlangan bugungi darsidan birortasida
+davomat olinmagan ustozga.
+
+- Katalog — `TeacherMessageCatalog` (Application/Services/TeacherMessages): 13 xabar, 4 bo'lim (Davomat · Topshiriqlar ·
+  O'quvchilar · Support darslari). Qiymat — `OperationalMessageSetting` (migratsiya `AddOperationalMessageSettings`,
+  unikal `(Audience, Key)`, `Audience = "teachers"`; xodimlar keyin shu jadvalda `staff` bo'ladi).
+- O'qish — `TeacherMessageSettings.LoadAsync`. ⚠️ Qator yo'q bo'lsa standart ESKI sozlamalardan: davomat eslatmasi ←
+  `CenterMeta.AttendanceDisciplineEnabled` + `AttendanceReminderMinutes`; ro'yxatlar/eslatmalar ← `HrSettings`. Startupda
+  `EnsureRowsAsync` yo'q qatorlarni SHU qiymatlar bilan yozadi — deploy kuni xatti-harakat o'zgarmaydi.
+- API — `TeacherAutoMessagesController` (`GET/PUT api/admin/auto-messages/teachers[/{key}]`, `messages.broadcast`),
+  audit `OperationalMessageSetting` («Xabarlar» bo'limi, nima o'zgargani matnda). Noma'lum `{token}` — 400.
+- Kim yuboradi: davomat eslatmasi/kechki eslatma/jarima xabari — `AttendanceDisciplineService` (eslatmalar intizom
+  O'CHIQ bo'lsa ham ishlaydi; «Davomat intizomi» endi faqat jarima + administratorga xabar); topshiriqlar —
+  `HrTasksService` (ustoz = rol `teacher`, `HrTasksService.TeacherMessages.cs`; ro'yxatlar alohida HR ishlari
+  `morning_teachers`/`afternoon_teachers`); yangi o'quvchi — `AutoMessageService.DispatchStudentAsync` boshida
+  (`TeacherEventMessages`, qoidalardan mustaqil); support — `StudentPortalController` → `TeacherEventMessages.SupportAsync`;
+  qarzdorlar ro'yxati — `TeacherDebtorsService` (5 daqiqalik fon, kuniga bir marta `JobRunMarker`, SUMMASIZ, joriy oy qarzi
+  faqat 10-sanadan keyin).
+- «Davomat intizomi» oynasida eslatma daqiqalari maydoni YO'Q (o'rniga yo'llanma); server `ReminderMinutes` ni e'tiborsiz
+  qoldiradi va `CenterMeta.AttendanceReminderMinutes` ni o'zgartirmaydi (faqat eski standart manbai).

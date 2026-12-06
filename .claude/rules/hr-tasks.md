@@ -120,6 +120,12 @@ outbox'siz, to'g'ridan-to'g'ri (`messaging.md` §0.5 ruxsat bergan toifa).
 - Ommaviy berishda xodimga ≤ 3 ta (`MaxFullTaskMessages`) topshiriq — har biri TO'LIQ xabar; ko'proq — LMS'dagi
   BITTA yig'ma xabar (tugmasiz, panelda qabul qilinadi).
 
+**LC (2026-11-30): USTOZLAR — o'z sozlamasi** (Sozlamalar → Avtoxabarlar → Ustozlar, `settings.md` §6.1). Rol
+`teacher` bo'lgan HR xodimiga ertalabki/kunduzgi ro'yxat, muddat eslatmasi, «muddat keldi», yangi va qaytarilgan
+topshiriq xabari — `TeacherMessageSettings` bo'yicha (yoqish/o'chirish, vaqt, daqiqalar, sarlavha). «Topshiriqlar →
+Sozlamalar»dagi ro'yxat/eslatma kalitlari endi faqat XODIMLARGA (`HrTasksService.Audience`). Ustozlar ro'yxati — alohida
+HR ishlari `morning_teachers` / `afternoon_teachers` (o'z vaqti). Kechki yig'ma (direktor/menejer) — o'zgarishsiz.
+
 ## 6. LC moslashlari (LMS'dan FARQI)
 
 | Mavzu | LC'da |

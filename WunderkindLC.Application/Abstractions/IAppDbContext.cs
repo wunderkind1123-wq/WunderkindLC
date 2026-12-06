@@ -201,6 +201,8 @@ public partial interface IAppDbContext
     DbSet<SmsQueueJob> SmsQueueJobs { get; }
     DbSet<SmsQueueItem> SmsQueueItems { get; }
     DbSet<BackgroundJobRun> BackgroundJobRuns { get; }
+    // Ustoz/xodim operativ xabarlari sozlamalari (Sozlamalar → Avtoxabarlar → Ustozlar)
+    DbSet<OperationalMessageSetting> OperationalMessageSettings { get; }
     // Ommaviy davomat xabarlari navbati — restartda qolgani yuboriladi (AttendanceNotifyWorker)
     DbSet<AttendanceNotifyItem> AttendanceNotifyItems { get; }
 
