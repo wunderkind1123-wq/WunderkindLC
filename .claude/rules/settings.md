@@ -68,7 +68,9 @@ Egasi: «ustozlarga avtoxabarlar bo'limi — hozirgi xabarlarning sozlamasi: qac
 Qarorlari: (1) ustoz xabarlarining sozlamasi eski joylardan KO'CHIRILDI (bir narsa ikki joyda turmaydi); jarima summasi/
 muddati «Davomat intizomi»da QOLDI; (2) topshiriq xabarlari ustozlar uchun ALOHIDA (xodimlarniki «Topshiriqlar →
 Sozlamalar»da); (3) har kartada yoqish/o'chirish + vaqt/shart + matn (tokenli); (4) yangi xabarlar ham qo'shildi
-(standart O'CHIQ): kechki davomat eslatmasi, guruhga yangi o'quvchi, qarzdorlar ro'yxati.
+(standart O'CHIQ): guruhga yangi o'quvchi, qarzdorlar ro'yxati. **Kechki davomat eslatmasi** — standart YOQIQ, 17:00 · 18:30 · 19:30
+(egasi, 2026-12-07: «17:00 dan davomat qilmagan ustozga xabar borsin»): shu soatgacha boshlangan bugungi darsidan birortasida
+davomat olinmagan ustozga.
 
 - Katalog — `TeacherMessageCatalog` (Application/Services/TeacherMessages): 13 xabar, 4 bo'lim (Davomat · Topshiriqlar ·
   O'quvchilar · Support darslari). Qiymat — `OperationalMessageSetting` (migratsiya `AddOperationalMessageSettings`,

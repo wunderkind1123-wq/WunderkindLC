@@ -124,7 +124,8 @@ public class DailyAttendanceFineTests
         var fine = Assert.Single(db.Context.TeacherAttendanceFines.AsNoTracking());
         Assert.Equal(("daily", 50_000m, s.Teacher.Id, "A1, B2", Today), (fine.Kind, fine.Amount, fine.TeacherId, fine.MissedGroups, fine.LessonDate));
         Assert.Equal(Today[..7], fine.Month);
-        var msg = Assert.Single(sent);
+        // Faqat JARIMA xabari bitta (kechki davomat eslatmasi standart yoqiq — 19:30 da u ham ketadi, bu alohida xabar).
+        var msg = Assert.Single(sent, m => m.Text.Contains("olinmadi"));
         Assert.Equal(111, msg.Chat);
         Assert.Contains("19:30 gacha olinmadi: A1, B2", msg.Text);
 

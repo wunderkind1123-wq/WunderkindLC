@@ -80,7 +80,10 @@ public class TeacherMessagesTests
         // Yangi xabarlar — standart O'CHIQ.
         Assert.False(TeacherMessageSettings.Default(Def(TeacherMessageCatalog.DebtorsList), meta, hr).Enabled);
         Assert.False(TeacherMessageSettings.Default(Def(TeacherMessageCatalog.StudentAdded), meta, hr).Enabled);
-        Assert.False(TeacherMessageSettings.Default(Def(TeacherMessageCatalog.AttendanceEvening), meta, hr).Enabled);
+        // Kechki davomat eslatmasi — standart YOQIQ, 17:00 dan (egasi, 2026-12-07).
+        var eve = TeacherMessageSettings.Default(Def(TeacherMessageCatalog.AttendanceEvening), meta, hr);
+        Assert.True(eve.Enabled);
+        Assert.Equal(["17:00", "18:30", "19:30"], eve.Times);
     }
 
     [Fact]

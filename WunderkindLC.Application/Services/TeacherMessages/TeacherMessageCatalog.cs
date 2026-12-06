@@ -77,7 +77,8 @@ public static class TeacherMessageCatalog
             "Har kuni belgilangan soatlarda (ko'pi bilan 3 ta)",
             "Bugun darsi bo'lgan ustoz",
             "Shu soatgacha boshlangan bugungi darslaridan birortasida davomat kiritilmagan bo'lsa; hammasi kiritilgan bo'lsa — xabar yo'q",
-            false, 3, "18:30,19:30", 0, "", 0, 0, "", false, "",
+            // Standart YOQIQ, 17:00 · 18:30 · 19:30 (egasi, 2026-12-07: "17:00 dan davomat qilmadingiz degan xabar borsin").
+            true, 3, "17:00,18:30,19:30", 0, "", 0, 0, "", false, "",
             "Matn", "📋 Bugungi darslaringiz davomati hali kiritilmagan: {guruhlar}. Iltimos, jurnalni to'ldiring.",
             [Fish, Guruhlar]),
         new(AttendanceFine, SectionAttendance, "Davomat jarimasi xabari", TgCabinet,
