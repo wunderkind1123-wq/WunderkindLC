@@ -12,6 +12,7 @@ import {
   Clock,
   DoorOpen,
   Loader2,
+  Star,
   X,
 } from 'lucide-react'
 import type { AbsenceReason } from '@/types'
@@ -41,11 +42,19 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 
 import { DateInput } from '@/components/ui/DateInput'
+import { getLessonStarsConfig, saveLessonStars } from '@/api/services/stars'
+
 type Mark = 'present' | 'late' | 'absent' | 'none'
 interface RowState {
   mark: Mark
   reasonId: string | null
 }
+/** «Yulduzlar» (`.claude/rules/stars.md` §5): uy vazifasi (jurnal kodi 0/1/2/3) va faollik ★. */
+interface StarState {
+  hw: number
+  part: number
+}
+const NO_STARS: StarState = { hw: 0, part: 0 }
 
 /**
  * TEZKOR DAVOMAT — telefon uchun asosiy ish ekrani: sana → dars → har o'quvchiga
@@ -55,7 +64,8 @@ interface RowState {
  *
  * Yozish mavjud `POST /teacher/journal/bulk-attendance` orqali (guruh jurnalidagi «hammaga davomat»
  * bilan bir xil yo'l): server jurnal siyosati, o'rinbosar sanasi va to'lov darvozasini O'ZI tekshiradi.
- * Baho/uy vazifa/xulq TEGILMAYDI.
+ * Baho/xulq TEGILMAYDI. «Yulduzlar» yoqilgan darsda (admin: sinov/hamma) kelganlar ostida uy vazifasi ✓½✗ va
+ * faollik ★ — ular davomatdan KEYIN `POST journal/lesson-stars` bilan yoziladi (`.claude/rules/stars.md` §5).
  *
  * ⚠️ Faqat O'ZGARGAN qatorlar yuboriladi: server har «kelmadi» yozuvida ota-onaga avto-xabar
  * yuboradi — hammasini qayta yuborsak, har saqlashda xabar takrorlanardi.
@@ -84,6 +94,10 @@ export function TeacherAttendancePage() {
   /** Saqlashdan oldingi tasdiqlash oynasi + uning ichidagi xato. */
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmError, setConfirmError] = useState<string | null>(null)
+  /** «Yulduzlar»: shu darsda yoqilganmi (egasi/o'rinbosar) — `key` = "guruh|sana". */
+  const [starsCfg, setStarsCfg] = useState<{ key: string; enabled: boolean; max: number } | null>(null)
+  const [stars, setStars] = useState<Record<string, StarState>>({})
+  const [starsInitial, setStarsInitial] = useState<Record<string, StarState>>({})
   const now = nowHm()
 
   const setQuery = (next: { date?: string; group?: string | null }) => {
@@ -164,6 +178,7 @@ export function TeacherAttendancePage() {
       const takenNow = (j.attendanceTakenDates ?? []).includes(date)
       const init: Record<string, RowState> = {}
       const ui: Record<string, RowState> = {}
+      const st0: Record<string, StarState> = {}
       for (const s of j.students) {
         if (s.status === 'frozen') continue
         const e = j.entries.find((x) => x.studentId === s.studentId && x.date === date)
@@ -172,12 +187,15 @@ export function TeacherAttendancePage() {
         else if (e?.present || e?.grade != null) st = { mark: 'present', reasonId: null }
         else if (takenNow && (!s.presentDefaultFrom || date >= s.presentDefaultFrom)) st = { mark: 'present', reasonId: null }
         init[s.studentId] = st
+        st0[s.studentId] = { hw: e?.homework ?? 0, part: e?.participation ?? 0 }
         // Hali belgilanmagan o'quvchi BELGILANMAGAN bo'lib turadi — o'qituvchi har birini o'zi belgilaydi
         // (foydalanuvchi talabi: avtomatik "Keldi" xato davomatga olib kelardi).
         ui[s.studentId] = st
       }
       setSheet({ key: `${groupId}|${date}`, journal: j, initial: init })
       setRows(ui)
+      setStars(st0)
+      setStarsInitial(st0)
     },
     [date, reasonById],
   )
@@ -192,6 +210,19 @@ export function TeacherAttendancePage() {
       alive = false
     }
   }, [selected, date, applyJournal])
+
+  // «Yulduzlar» yoqilganmi — fon o'qish: xato bo'lsa ekran oddiy davomat bo'lib qoladi (error-visibility §4).
+  useEffect(() => {
+    if (!selected || selected.substitutedBy) return
+    let alive = true
+    const key = `${selected.groupId}|${date}`
+    getLessonStarsConfig(selected.groupId, date)
+      .then((c) => alive && setStarsCfg({ key, enabled: c.enabled, max: c.participationMax }))
+      .catch(() => alive && setStarsCfg({ key, enabled: false, max: 0 }))
+    return () => {
+      alive = false
+    }
+  }, [selected, date])
 
   // Boshqa dars/sana tanlangan bo'lsa eski jurnal ko'rsatilmaydi (yuklanguncha skelet).
   const journal = sheet && sheet.key === sheetKey ? sheet.journal : null
@@ -230,7 +261,71 @@ export function TeacherAttendancePage() {
    * ya'ni qisman saqlash qolganlarni JIMGINA «keldi» qilib qo'yardi.
    */
   const unmarked = counts.none ?? 0
-  const canSave = !saving && changed.length > 0 && unmarked === 0
+
+  const starsOn = !!starsCfg?.enabled && starsCfg.key === sheetKey
+  const starsMax = starsCfg?.max ?? 3
+  const attends = (id: string) => rows[id]?.mark === 'present' || rows[id]?.mark === 'late'
+  /** Yulduzi o'zgargan KELGAN o'quvchilar (kelmaganniki server o'zi 0 qiladi — yuborilmaydi). */
+  const starsChanged = starsOn
+    ? students.filter((s) => {
+        if (blocked(s.memberStart) || !attends(s.studentId)) return false
+        const a = stars[s.studentId] ?? NO_STARS
+        const b = starsInitial[s.studentId] ?? NO_STARS
+        return a.hw !== b.hw || a.part !== b.part
+      })
+    : []
+  /** Faqat yulduz o'zgargan (davomat saqlangan, o'zgarmagan) — tasdiqlash oynasisiz saqlanadi (xabar ketmaydi). */
+  const starsOnly = changed.length === 0 && starsChanged.length > 0 && taken
+  const canSave = !saving && unmarked === 0 && (changed.length > 0 || starsOnly)
+
+  const setStar = (studentId: string, patch: Partial<StarState>) => {
+    setSavedKey('')
+    setStars((prev) => ({ ...prev, [studentId]: { ...(prev[studentId] ?? NO_STARS), ...patch } }))
+  }
+  /** Uy vazifasi belgilanmagan KELGANLARGA «bajardi» — qo'lda qo'yilganlar tegilmaydi. */
+  const restHomeworkDone = () => {
+    setSavedKey('')
+    setStars((prev) => {
+      const next = { ...prev }
+      for (const s of students)
+        if (!blocked(s.memberStart) && attends(s.studentId) && !(next[s.studentId]?.hw ?? 0))
+          next[s.studentId] = { ...(next[s.studentId] ?? NO_STARS), hw: 1 }
+      return next
+    })
+  }
+  const hwUnset = starsOn ? students.filter((s) => !blocked(s.memberStart) && attends(s.studentId) && !(stars[s.studentId]?.hw ?? 0)).length : 0
+
+  /** Yulduzlarni yozadi (davomat SAQLANGANDAN keyin — server davomat olinmagan darsga yozmaydi). */
+  const pushStars = async () => {
+    if (!journal || starsChanged.length === 0) return
+    const res = await saveLessonStars(
+      journal.group.id,
+      journal.group.courseId,
+      date,
+      starsChanged.map((s) => ({ studentId: s.studentId, homework: stars[s.studentId]?.hw ?? 0, participation: stars[s.studentId]?.part ?? 0 })),
+    )
+    if (res.skippedIds.length > 0)
+      setError(`${res.skippedIds.length} ta o'quvchiga yulduz yozilmadi (a'zoligi faol emas yoki jurnalda yashirilgan).`)
+  }
+
+  /** Faqat yulduzlar — tasdiqlash oynasisiz. */
+  const saveStarsOnly = async () => {
+    if (!journal || !starsOnly) return
+    setSaving(true)
+    setError(null)
+    try {
+      await pushStars()
+      setSavedKey(sheetKey)
+    } catch (err) {
+      setError(apiErrorMessage(err, "Yulduzlarni saqlab bo'lmadi"))
+    } finally {
+      setSaving(false)
+      const gid = journal.group.id
+      await getTeacherGroupJournal(gid, date.slice(0, 7))
+        .then((j) => applyJournal(gid, j))
+        .catch((err) => setError(apiErrorMessage(err, "Jurnalni yangilab bo'lmadi")))
+    }
+  }
 
   const setMark = (studentId: string, mark: Mark) => {
     setSavedKey('')
@@ -259,6 +354,7 @@ export function TeacherAttendancePage() {
 
   const save = async () => {
     if (!journal || changed.length === 0 || unmarked > 0) return
+    let attendanceSaved = false
     setSaving(true)
     setConfirmError(null)
     // Bir xil (holat, sabab) dagilar bitta so'rovda.
@@ -273,6 +369,9 @@ export function TeacherAttendancePage() {
     try {
       for (const b of batches.values())
         await bulkTeacherAttendance(journal.group.id, journal.group.courseId, 1, b.ids, date, b.absent, b.reasonId)
+      attendanceSaved = true
+      // Davomatdan KEYIN — yulduzlar (uy vazifasi + faollik).
+      await pushStars()
       setSavedKey(sheetKey)
       setConfirmOpen(false)
       // Saqlangan dars ekranda QOLADI: aks holda "birinchi belgilanmagan dars" qoidasi sahifani
@@ -288,7 +387,11 @@ export function TeacherAttendancePage() {
       )
     } catch (err) {
       // Oyna YOPILMAYDI — sabab uning ichida ko'rinadi (error-visibility.md §2).
-      setConfirmError(apiErrorMessage(err, "Davomatni saqlab bo'lmadi"))
+      setConfirmError(
+        attendanceSaved
+          ? `Davomat saqlandi, lekin yulduzlar saqlanmadi: ${apiErrorMessage(err, "noma'lum xato")}`
+          : apiErrorMessage(err, "Davomatni saqlab bo'lmadi"),
+      )
     } finally {
       setSaving(false)
       // Qisman saqlangan bo'lishi mumkin — ekran har holda serverdagi holatni ko'rsatsin.
@@ -463,6 +566,15 @@ export function TeacherAttendancePage() {
                     <CheckCheck className="h-4 w-4" /> Qolganlari keldi ({counts.none})
                   </button>
                 )}
+                {starsOn && hwUnset > 0 && (
+                  <button
+                    type="button"
+                    onClick={restHomeworkDone}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[12.5px] font-semibold text-brand-600 hover:bg-brand-50"
+                  >
+                    <BookOpenCheck className="h-4 w-4" /> Vazifa: qolganlari ✓ ({hwUnset})
+                  </button>
+                )}
               </div>
 
               <ul className="divide-y divide-line-soft">
@@ -501,6 +613,13 @@ export function TeacherAttendancePage() {
                           </div>
                         )}
                       </div>
+                      {starsOn && !isBlocked && (r.mark === 'present' || r.mark === 'late') && (
+                        <StarControls
+                          value={stars[s.studentId] ?? NO_STARS}
+                          max={starsMax}
+                          onChange={(patch) => setStar(s.studentId, patch)}
+                        />
+                      )}
                       {(r.mark === 'absent' || r.mark === 'late') && pool.length > 1 && (
                         <div className="mt-2 flex flex-wrap gap-1.5 sm:pl-[70px]">
                           {pool.map((reason) => (
@@ -534,11 +653,13 @@ export function TeacherAttendancePage() {
                   {lateReasons.length > 0 && <span className="text-amber-700">⏱ {counts.late ?? 0} kech</span>}
                   <span className="text-red-600">✕ {counts.absent ?? 0} yo'q</span>
                   {unmarked > 0 && <span className="text-amber-700">○ {unmarked} ta belgilanmagan — saqlash uchun hammasini belgilang</span>}
-                  {saved && changed.length === 0 && <span className="text-brand-600">Saqlandi ✓</span>}
+                  {starsChanged.length > 0 && <span className="text-amber-600">★ {starsChanged.length} ta yulduz o'zgardi</span>}
+                  {saved && changed.length === 0 && starsChanged.length === 0 && <span className="text-brand-600">Saqlandi ✓</span>}
                 </div>
                 <button
                   type="button"
                   onClick={() => {
+                    if (starsOnly) return void saveStarsOnly()
                     setConfirmError(null)
                     setConfirmOpen(true)
                   }}
@@ -547,7 +668,13 @@ export function TeacherAttendancePage() {
                   className="inline-flex h-10 min-w-[140px] items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 text-[14px] font-bold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                  {changed.length === 0 ? (taken ? 'Saqlangan' : 'Saqlash') : `Saqlash (${changed.length})`}
+                  {changed.length > 0
+                    ? `Saqlash (${changed.length})`
+                    : starsOnly
+                      ? `Saqlash (${starsChanged.length} ★)`
+                      : taken
+                        ? 'Saqlangan'
+                        : 'Saqlash'}
                 </button>
               </div>
             </>
@@ -606,7 +733,8 @@ export function TeacherAttendancePage() {
           )}
 
           <p className="mt-3 text-[12px] text-mute">
-            Saqlanadi: <b className="text-ink">{changed.length}</b> ta o'quvchi. Kelmagan deb belgilanganlarning
+            Saqlanadi: <b className="text-ink">{changed.length}</b> ta o'quvchi davomati
+            {starsChanged.length > 0 && <> va <b className="text-ink">{starsChanged.length}</b> ta o'quvchi yulduzi</>}. Kelmagan deb belgilanganlarning
             ota-onasiga avtomatik xabar yuborilishi mumkin.
           </p>
           {confirmError && (
@@ -665,5 +793,56 @@ function MarkButton({
       <Icon className="h-4 w-4" />
       {label}
     </button>
+  )
+}
+
+const HW_OPTIONS = [
+  { code: 1, label: '✓', title: 'Uy vazifasi bajarilgan', on: 'border-emerald-500 bg-emerald-500 text-white' },
+  { code: 3, label: '½', title: 'Qisman bajarilgan', on: 'border-amber-500 bg-amber-500 text-white' },
+  { code: 2, label: '✗', title: 'Bajarilmagan', on: 'border-red-500 bg-red-500 text-white' },
+] as const
+
+/**
+ * «Yulduzlar» boshqaruvi — kelgan o'quvchi ostida: uy vazifasi (✓ ½ ✗) va faollik (★). Qayta bosish — tozalaydi.
+ * Telefon uchun katta (36px) tugmalar.
+ */
+function StarControls({ value, max, onChange }: { value: StarState; max: number; onChange: (p: Partial<StarState>) => void }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 sm:pl-[70px]">
+      <div className="flex items-center gap-1" role="group" aria-label="Uy vazifasi">
+        <span className="mr-1 text-[11.5px] font-semibold text-mute">Vazifa</span>
+        {HW_OPTIONS.map((o) => (
+          <button
+            key={o.code}
+            type="button"
+            title={o.title}
+            aria-label={o.title}
+            aria-pressed={value.hw === o.code}
+            onClick={() => onChange({ hw: value.hw === o.code ? 0 : o.code })}
+            className={cn(
+              'flex h-9 w-9 items-center justify-center rounded-lg border text-[15px] font-extrabold transition-colors',
+              value.hw === o.code ? o.on : 'border-line bg-white text-mute hover:text-ink',
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-0.5" role="group" aria-label="Faollik">
+        <span className="mr-1 text-[11.5px] font-semibold text-mute">Faollik</span>
+        {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-label={`Faollik ${n} yulduz`}
+            aria-pressed={value.part >= n}
+            onClick={() => onChange({ part: value.part === n ? 0 : n })}
+            className="flex h-9 w-8 items-center justify-center"
+          >
+            <Star className={cn('h-6 w-6 transition-colors', value.part >= n ? 'fill-amber-400 text-amber-400' : 'text-line')} />
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }

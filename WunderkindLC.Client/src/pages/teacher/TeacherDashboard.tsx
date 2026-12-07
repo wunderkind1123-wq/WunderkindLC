@@ -103,7 +103,7 @@ export function TeacherDashboard() {
   }, [groups, today])
 
   const quick = TEACHER_NAV.filter(
-    (i) => !['/teacher', '/teacher/profile', '/teacher/feedback'].includes(i.to) && navVisible(i, (p) => can(p, 'view'), portal.isSupport),
+    (i) => !['/teacher', '/teacher/profile', '/teacher/feedback'].includes(i.to) && navVisible(i, (p) => can(p, 'view'), portal.isSupport, portal.starsEnabled),
   )
 
   const summary = !data

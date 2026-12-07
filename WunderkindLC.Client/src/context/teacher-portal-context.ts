@@ -10,6 +10,8 @@ export interface TeacherPortalInfo {
   telegramChannel: string
   /** Support o'qituvchimi — "Support" bo'limi menyuda ko'rinadimi */
   isSupport: boolean
+  /** «Yulduzlar» shu ustozga yoqilganmi (admin: o'chiq / sinov / hamma) — menyudagi band */
+  starsEnabled?: boolean
 }
 
 export const TeacherPortalContext = createContext<TeacherPortalInfo>({

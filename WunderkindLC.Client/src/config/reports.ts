@@ -206,6 +206,14 @@ export const reportGroups: ReportGroup[] = [
         inNav: true,
       },
       {
+        // «Yulduzlar» (`.claude/rules/stars.md`) — o'yin ballari; sozlama/mukofot amallari faqat tahrir huquqi bilan.
+        label: 'Yulduzlar',
+        to: '/admin/hisobotlar/yulduzlar',
+        perm: 'classes.rating',
+        description: "Qaysi guruhda o'quvchilar faol: davomat, uy vazifasi, faollik va testdan yig'ilgan ballar, berilmagan mukofotlar",
+        inNav: true,
+      },
+      {
         label: 'Testlar natijalari',
         to: '/admin/test-results',
         perm: 'classes.testResults',

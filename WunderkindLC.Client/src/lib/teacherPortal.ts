@@ -15,6 +15,7 @@ import {
   ListChecks,
   MessageSquareText,
   NotebookPen,
+  Star,
   Trophy,
   UserRound,
   Users,
@@ -38,6 +39,8 @@ export interface TeacherNavItem {
   icon: LucideIcon
   /** O'qituvchi bo'lim ruxsati (`TeacherPermissions`); yo'q bo'lsa band ko'rinmaydi */
   perm?: 'journal' | 'schedule' | 'salary'
+  /** Faqat «Yulduzlar» yoqilgan ustozga (`TeacherProfile.starsEnabled`, `.claude/rules/stars.md`) */
+  starsOnly?: boolean
   /** Faqat Support o'qituvchiga (`TeacherProfile.isSupport`) */
   supportOnly?: boolean
   /** Faqat aynan shu manzilda faol (bosh sahifa) */
@@ -58,6 +61,8 @@ export const TEACHER_NAV: TeacherNavItem[] = [
   { to: '/teacher/tests', label: 'Testlar', hint: 'Test natijalari (ball kiritish)', icon: FileCheck2, perm: 'journal', section: 'work' },
   // Bilimlar bazasi → shaxsiy eslatmalar (`.claude/rules/wiki.md` §9): faqat o'zi yozadi, rahbariyat o'qiydi.
   { to: '/teacher/eslatmalar', label: 'Eslatmalarim', short: 'Eslatmalar', hint: "Shaxsiy qaydlar va insaytlar (rahbariyat o'qiydi)", icon: NotebookPen, section: 'work' },
+  // «Yulduzlar» — o'quvchilar o'yin ballari (`.claude/rules/stars.md`): faqat admin yoqqan ustozga (sinov rejimi).
+  { to: '/teacher/stars', label: 'Yulduzlar', hint: 'Sinf reytingi, mukofotlar va ball sozlamasi', icon: Star, perm: 'journal', starsOnly: true, section: 'main' },
   { to: '/teacher/rating', label: 'Reyting', hint: "O'quvchilar ball bo'yicha", icon: Trophy, section: 'work' },
   { to: '/teacher/support', label: 'Support', hint: "Bo'sh vaqt va bron darslari", icon: LifeBuoy, supportOnly: true, section: 'work' },
   { to: '/teacher/feedback', label: 'Taklif va shikoyat', hint: 'Adminga xabar yuborish', icon: MessageSquareText, section: 'account' },
@@ -74,7 +79,13 @@ export const TEACHER_SECTION_LABELS: Record<TeacherNavItem['section'], string> =
 }
 
 /** Band ko'rinadimi: ruxsat (`can`) va Support bayrog'i bo'yicha. */
-export function navVisible(item: TeacherNavItem, can: (perm: string) => boolean, isSupport: boolean): boolean {
+export function navVisible(
+  item: TeacherNavItem,
+  can: (perm: string) => boolean,
+  isSupport: boolean,
+  starsEnabled = false,
+): boolean {
+  if (item.starsOnly && !starsEnabled) return false
   if (item.supportOnly && !isSupport) return false
   return !item.perm || can(item.perm)
 }

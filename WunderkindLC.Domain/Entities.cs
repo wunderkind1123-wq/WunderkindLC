@@ -1603,7 +1603,7 @@ public class TrialLesson
 }
 
 /// <summary>Jurnal katagi — baho yoki davomat sababi.</summary>
-public class JournalEntry
+public partial class JournalEntry
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string ClassId { get; set; } = string.Empty;

@@ -226,6 +226,8 @@ public static class BackupService
         await Add("feedbacks", db.Feedbacks);
         await Add("autoMessageRules", db.AutoMessageRules);
         await Add("operationalMessageSettings", db.OperationalMessageSettings);
+        await Add("groupStarSettings", db.GroupStarSettings);
+        await Add("starRewardsGiven", db.StarRewardsGiven);
         await Add("smsTemplates", db.SmsTemplates);
         // CRM upgrade Phase 2: attachment METADATA (files stay in uploads/) and student achievements.
         await Add("messageAttachments", db.MessageAttachments);

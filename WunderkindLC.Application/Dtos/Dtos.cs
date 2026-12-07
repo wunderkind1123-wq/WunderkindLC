@@ -1157,7 +1157,9 @@ public record TopicImportResultDto(int Imported, int Skipped, int Errors, List<T
 /// qayta qo'shilmaydi: o'sha checklar allaqachon sanalgan; `.claude/rules/journal.md`).</para>
 public record JournalEntryDto(
     string StudentId, string Date, int Period, int? Grade, string? ReasonId,
-    int Homework, int Behavior, MasteryLevel? Mastery, bool Present, bool GradeFromCriteria = false);
+    int Homework, int Behavior, MasteryLevel? Mastery, bool Present, bool GradeFromCriteria = false,
+    // «Yulduzlar»: faollik yulduzlari (0 = belgilanmagan) — .claude/rules/stars.md
+    int Participation = 0);
 public record SetJournalEntryRequest(
     string ClassId, string SubjectId, int Quarter, string StudentId, string Date, int Period,
     int? Grade, string? ReasonId, int Homework = 0, int Behavior = 0, MasteryLevel? Mastery = null,
@@ -1902,7 +1904,9 @@ public record AuditSectionsDto(List<AuditSectionDto> Sections, int Total, List<s
 /// <summary>O'qituvchining o'z profili (ilovada ko'rsatish uchun).</summary>
 public record TeacherProfileDto(
     string Id, string FullName, string Email, string HomeroomClass, List<SubjectDto> Subjects,
-    List<string> Permissions, string? PhotoUrl = null, bool IsSupport = false);
+    List<string> Permissions, string? PhotoUrl = null, bool IsSupport = false,
+    // «Yulduzlar» shu ustozga yoqilganmi (admin: off / pilot / all) — menyudagi band shunga qarab (stars.md §4).
+    bool StarsEnabled = false);
 
 /* ---------- Support o'qituvchi (bo'sh vaqt slot + bron) ---------- */
 /// <summary>Admin "Support" ro'yxati elementi — support o'qituvchi + slot statistikasi.</summary>
