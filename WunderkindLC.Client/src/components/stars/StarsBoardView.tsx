@@ -492,10 +492,10 @@ function SettingsTab({ data, api, onSaved }: { data: StarsBoard; api: StarsBoard
       </Card>
 
       {error && <ErrorLine text={error} />}
-      <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 bg-gradient-to-t from-paper via-paper/90 to-transparent py-2">
+      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-xl border border-line bg-white px-3 py-2 shadow-sm">
         {saved && <span className="text-[13px] font-semibold text-emerald-600">Saqlandi ✓</span>}
         {c.updatedAt && !saved && (
-          <span className="text-[12px] text-mute">
+          <span className="min-w-0 flex-1 text-[11.5px] leading-tight text-mute">
             Oxirgi o'zgarish: {c.updatedAt}
             {c.updatedBy ? ` · ${c.updatedBy}` : ''}
           </span>
@@ -524,7 +524,7 @@ function TabBtn({ on, onClick, icon: Icon, label }: { on: boolean; onClick: () =
       aria-selected={on}
       onClick={onClick}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 border-b-[3px] px-3 pb-2 pt-1 text-[13.5px] font-bold',
+        'inline-flex shrink-0 items-center gap-1 border-b-[3px] px-2 pb-2 pt-1 text-[13px] font-bold sm:gap-1.5 sm:px-3 sm:text-[13.5px]',
         on ? 'border-brand-600 text-ink' : 'border-transparent text-mute hover:text-ink',
       )}
     >
