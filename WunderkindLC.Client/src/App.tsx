@@ -48,6 +48,7 @@ const TariffReportPage = lazy(() => import('@/pages/admin/reports/TariffReportPa
 const InvoicesReportPage = lazy(() => import('@/pages/admin/reports/InvoicesReportPage').then((m) => ({ default: m.InvoicesReportPage })))
 const SchoolGradesReportPage = lazy(() => import('@/pages/admin/reports/SchoolGradesReportPage').then((m) => ({ default: m.SchoolGradesReportPage })))
 const RatingReportPage = lazy(() => import('@/pages/admin/reports/RatingReportPage').then((m) => ({ default: m.RatingReportPage })))
+const StarsReportPage = lazy(() => import('@/pages/admin/reports/StarsReportPage').then((m) => ({ default: m.StarsReportPage })))
 const RetentionLossPage = lazy(() => import('@/pages/admin/reports/RetentionLossPage').then((m) => ({ default: m.RetentionLossPage })))
 const SchedulePage = lazy(() => import('@/pages/admin/schedule/SchedulePage').then((m) => ({ default: m.SchedulePage })))
 const StudentsPage = lazy(() => import('@/pages/admin/students/StudentsPage').then((m) => ({ default: m.StudentsPage })))
@@ -168,6 +169,7 @@ const TeacherFeedbackPage = lazy(() => import('@/pages/teacher/feedback/Feedback
 const TeacherOwnSalaryPage = lazy(() => import('@/pages/teacher/salary/SalaryPage').then((m) => ({ default: m.TeacherSalaryPage })))
 const TeacherAccountPage = lazy(() => import('@/pages/teacher/account/AccountPage').then((m) => ({ default: m.TeacherAccountPage })))
 const TeacherRatingPage = lazy(() => import('@/pages/teacher/rating/TeacherRatingPage').then((m) => ({ default: m.TeacherRatingPage })))
+const TeacherStarsPage = lazy(() => import('@/pages/teacher/stars/TeacherStarsPage').then((m) => ({ default: m.TeacherStarsPage })))
 const TeacherTestsPage = lazy(() => import('@/pages/teacher/tests/TeacherTestsPage').then((m) => ({ default: m.TeacherTestsPage })))
 const TeacherAttendancePortalPage = lazy(() => import('@/pages/teacher/attendance/TeacherAttendancePage').then((m) => ({ default: m.TeacherAttendancePage })))
 const TeacherSchedulePage = lazy(() => import('@/pages/teacher/schedule/TeacherSchedulePage').then((m) => ({ default: m.TeacherSchedulePage })))
@@ -177,6 +179,7 @@ const TeacherMenuPage = lazy(() => import('@/pages/teacher/menu/TeacherMenuPage'
 const StudentDashboardScreen = lazy(() => import('@/pages/student/Dashboard').then((m) => ({ default: m.StudentDashboardScreen })))
 const StudentProgressScreen = lazy(() => import('@/pages/student/Progress').then((m) => ({ default: m.StudentProgressScreen })))
 const StudentRatingScreen = lazy(() => import('@/pages/student/Rating').then((m) => ({ default: m.StudentRatingScreen })))
+const StudentStarsScreen = lazy(() => import('@/pages/student/Stars').then((m) => ({ default: m.StudentStarsScreen })))
 const SubjectProgressDetailScreen = lazy(() => import('@/pages/student/SubjectProgressDetail').then((m) => ({ default: m.SubjectProgressDetailScreen })))
 const StudentGradesScreen = lazy(() => import('@/pages/student/Grades').then((m) => ({ default: m.StudentGradesScreen })))
 const StudentAttendanceScreen = lazy(() => import('@/pages/student/Attendance').then((m) => ({ default: m.StudentAttendanceScreen })))
@@ -335,6 +338,8 @@ export default function App() {
             <Route path="hisobotlar/ketish-sabablari" element={<RequirePerm perm="teachers.retention"><RetentionLossPage /></RequirePerm>} />
             {/* O'quvchilar reytingi (testlar + ball) — CRM 4-bosqich, `.claude/rules/rating.md`. */}
             <Route path="hisobotlar/reyting" element={<RequirePerm perm="classes.rating"><RatingReportPage /></RequirePerm>} />
+            {/* «Yulduzlar» — o'quvchilar o'yin ballari (`.claude/rules/stars.md`). */}
+            <Route path="hisobotlar/yulduzlar" element={<RequirePerm perm="classes.rating"><StarsReportPage /></RequirePerm>} />
             <Route path="crm-stats" element={<RequirePerm perm="leads.stats"><CrmStatsPage /></RequirePerm>} />
             <Route path="students" element={<RequirePerm perm="students.list"><StudentsPage /></RequirePerm>} />
             {/* Bog'lanish kerak — O'quvchilar bo'limi ICHIDA, lekin ruxsati alohida (`contacts`). */}
@@ -541,6 +546,7 @@ export default function App() {
             <Route path="support" element={<TeacherSupportPage />} />
             <Route path="salary" element={<TeacherOwnSalaryPage />} />
             <Route path="rating" element={<TeacherRatingPage />} />
+            <Route path="stars" element={<RequirePerm perm="journal"><TeacherStarsPage /></RequirePerm>} />
             {/* HR topshiriqlari — o'qituvchi ham HR xodimi; portal Telegram ichida ochiladi, shuning uchun KUN ko'rinishi. */}
             <Route path="topshiriqlar" element={<HrMyTasksPage defaultTab="day" />} />
             <Route path="tests" element={<RequirePerm perm="journal"><TeacherTestsPage /></RequirePerm>} />
@@ -559,6 +565,7 @@ export default function App() {
             <Route path="progress" element={<StudentProgressScreen />} />
             <Route path="progress/subject/:id" element={<SubjectProgressDetailScreen />} />
             <Route path="rating" element={<StudentRatingScreen />} />
+            <Route path="stars" element={<StudentStarsScreen />} />
             <Route path="grades" element={<StudentGradesScreen />} />
             <Route path="attendance" element={<StudentAttendanceScreen />} />
             <Route path="statistics" element={<StudentStatisticsScreen />} />

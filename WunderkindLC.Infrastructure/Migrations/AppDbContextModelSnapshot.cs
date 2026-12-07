@@ -1788,6 +1788,16 @@ namespace WunderkindLC.Infrastructure.Migrations
                     b.Property<bool>("SalaryRequireJournal")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("StarsMode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("StarsPilotTeacherIds")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<string>("StudentApkFileId")
                         .IsRequired()
                         .HasColumnType("text");
@@ -3910,6 +3920,59 @@ namespace WunderkindLC.Infrastructure.Migrations
                     b.ToTable("GroupGradingCriteria");
                 });
 
+            modelBuilder.Entity("WunderkindLC.Domain.GroupStarSettings", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("GroupId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("HomeworkDonePts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HomeworkPartialPts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ParticipationMax")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PresentPts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PrizesJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("PunctualPts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RewardsJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int>("TestMaxPts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId")
+                        .IsUnique();
+
+                    b.ToTable("GroupStarSettings");
+                });
+
             modelBuilder.Entity("WunderkindLC.Domain.GroupTeacherAssignment", b =>
                 {
                     b.Property<string>("Id")
@@ -5920,6 +5983,9 @@ namespace WunderkindLC.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int?>("Mastery")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Participation")
                         .HasColumnType("integer");
 
                     b.Property<int>("Period")
@@ -9537,6 +9603,44 @@ namespace WunderkindLC.Infrastructure.Migrations
                     b.HasIndex("Month", "UserId");
 
                     b.ToTable("StaffSalaryAdjustments");
+                });
+
+            modelBuilder.Entity("WunderkindLC.Domain.StarRewardGiven", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("GivenAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("GivenByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("GroupId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("RewardName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("StudentId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId", "StudentId", "Threshold")
+                        .IsUnique();
+
+                    b.ToTable("StarRewardsGiven", (string)null);
                 });
 
             modelBuilder.Entity("WunderkindLC.Domain.StoredSecret", b =>

@@ -41,6 +41,8 @@ export const mainReportRoutes = new Set([
   '/admin/hisobotlar/ketish-sabablari',
   // O'quvchilar reytingi (testlar + ball) — CRM 4-bosqich: asosiy "Hisobotlar" guruhida.
   '/admin/hisobotlar/reyting',
+  // «Yulduzlar» — o'quvchilar o'yin ballari (`.claude/rules/stars.md`, 2026-12-07).
+  '/admin/hisobotlar/yulduzlar',
   // Taklif va shikoyatlar — egasining qarori (2026-10-15): Nazorat'dan asosiy "Hisobotlar"ga ko'chirildi.
   '/admin/boshqaruv/feedback',
   // Moliya hisobotlari — egasining TZ'si (2026-10-17): qarzdorlik, tariflar, hisob-fakturalar.
@@ -352,6 +354,7 @@ export const navByRole: Record<Role, NavItem[]> = {
         { label: 'Ketish sabablari', to: '/admin/hisobotlar/ketish-sabablari', perm: 'teachers.retention' },
         // O'quvchilar reytingi (testlar + ball) — CRM 4-bosqich (`.claude/rules/rating.md`).
         { label: 'Reyting', to: '/admin/hisobotlar/reyting', perm: 'classes.rating' },
+        { label: 'Yulduzlar', to: '/admin/hisobotlar/yulduzlar', perm: 'classes.rating' },
         // Ota-ona/o'quvchi/o'qituvchi kabinetidan yuborilgan taklif va shikoyatlar (2026-10-15, Nazorat'dan ko'chirildi).
         { label: 'Taklif va shikoyatlar', to: '/admin/boshqaruv/feedback', perm: 'feedback' },
         // Moliya hisobotlari — egasining TZ'si (2026-10-17, `docs/SPEC-backlog-2026-10-17.md` F1).

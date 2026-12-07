@@ -200,6 +200,9 @@ public static class AuditSections
         ["MessageTemplate"] = "messages",
         // "StudentAchievement" — o'quvchi yutug'i (IELTS/CEFR/sertifikat) qo'shish/tahrir/o'chirish/tabrik.
         ["StudentAchievement"] = "students",
+        // «Yulduzlar» (.claude/rules/stars.md): guruh sozlamasi — Guruhlar; mukofot «berildi» belgisi — O'quvchilar.
+        ["GroupStarSettings"] = "classes",
+        ["StarReward"] = "students",
     };
 
     /// <summary>Yozuv qaysi bo'limga tegishli (noma'lum tur → <see cref="Other"/>).</summary>

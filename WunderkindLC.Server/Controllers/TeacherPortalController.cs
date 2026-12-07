@@ -71,7 +71,11 @@ public partial class TeacherPortalController(
         var names = (await db.Subjects.Where(s => t.SubjectIds.Contains(s.Id)).ToListAsync())
             .Select(s => new SubjectDto(s.Id, s.Name, s.Price))
             .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        return new TeacherProfileDto(t.Id, t.FullName, user?.Email ?? "", t.HomeroomClass, names, t.Permissions, t.PhotoUrl, t.IsSupport);
+        var (starsMode, starsPilot) = await WunderkindLC.Application.Services.Stars.StarsService.AccessAsync(db);
+        var starsEnabled = t.Permissions.Contains(TeacherPermissions.Journal)
+            && WunderkindLC.Application.Services.Stars.StarsRules.EnabledFor(starsMode, starsPilot, t.Id);
+        return new TeacherProfileDto(t.Id, t.FullName, user?.Email ?? "", t.HomeroomClass, names, t.Permissions, t.PhotoUrl, t.IsSupport,
+            starsEnabled);
     }
 
     [HttpGet("meta")]

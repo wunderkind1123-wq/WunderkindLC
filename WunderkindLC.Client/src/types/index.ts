@@ -1249,6 +1249,8 @@ export interface JournalEntry {
   /** Baho baholash MEZONLARIDAN avtomatik yozilgan (checklar soni). Ball hisobida qayta qo'shilmaydi —
    *  o'sha checklar mezonlar qismida allaqachon sanaladi (`lib/studentBall.ts`, server bilan bir xil). */
   gradeFromCriteria?: boolean
+  /** «Yulduzlar» — darsdagi faollik 0..5 ★ (`.claude/rules/stars.md`); 0 = qo'yilmagan */
+  participation?: number
 }
 
 /** Dars ma'lumoti (sana + dars raqami bo'yicha): mavzu, uyga vazifa, o'tildi */

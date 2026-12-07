@@ -58,6 +58,7 @@ const BACK_FALLBACK: [RegExp, string][] = [
   [/^\/student\/lesson\/[^/]+\/?$/, '/student/progress'],
   [/^\/student\/progress\/subject\/[^/]+\/?$/, '/student/progress'],
   [/^\/student\/grading\/?$/, '/student/statistics'],
+  [/^\/student\/stars\/?$/, '/student/rating'],
   [/^\/student\/account\/?$/, '/student/settings'],
   [/^\/student\/(settings|certificates|contracts|feedback|support|location|ai-check)\/?$/, '/student/profile'],
 ]
@@ -69,7 +70,7 @@ export function tabOf(pathname: string): TabKey {
   const p = trim(pathname)
   if (p === '/student') return 'home'
   if (/^\/student\/(schedule|attendance|progress|lesson)(\/|$)/.test(p)) return 'lessons'
-  if (/^\/student\/(rating|tests|grades|statistics|grading)(\/|$)/.test(p)) return 'results'
+  if (/^\/student\/(rating|stars|tests|grades|statistics|grading)(\/|$)/.test(p)) return 'results'
   if (/^\/student\/finance(\/|$)/.test(p)) return 'finance'
   return 'profile'
 }

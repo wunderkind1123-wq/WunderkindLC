@@ -1169,6 +1169,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         ConfigureHrTasks(b);
         ConfigureFinanceReports(b);
         ConfigureStoredSecrets(b);
+        ConfigureStars(b);
         OlympiadModel.Apply(b);
     }
 
@@ -1181,6 +1182,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     partial void ConfigureHrTasks(ModelBuilder b);        // HR topshiriqlari (docs/SPEC-hr-tasks.md)
     partial void ConfigureFinanceReports(ModelBuilder b); // Pul oqimi 2.0 · P&L 2.0 (docs/finance-reports)
     partial void ConfigureStoredSecrets(ModelBuilder b);  // CRM'dan kiritilgan, shifrlangan Instagram/Meta kalitlari
+    partial void ConfigureStars(ModelBuilder b);          // «Yulduzlar» o'yin ballari (.claude/rules/stars.md)
 
     // ==================== Saqlashdan oldingi normalizatsiya ====================
 

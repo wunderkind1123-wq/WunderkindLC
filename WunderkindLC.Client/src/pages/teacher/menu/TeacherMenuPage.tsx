@@ -33,7 +33,7 @@ export function TeacherMenuPage() {
     return () => window.removeEventListener('teacher-theme', onChange)
   }, [])
 
-  const items = TEACHER_NAV.filter((i) => i.to !== '/teacher' && navVisible(i, (p) => can(p, 'view'), portal.isSupport))
+  const items = TEACHER_NAV.filter((i) => i.to !== '/teacher' && navVisible(i, (p) => can(p, 'view'), portal.isSupport, portal.starsEnabled))
   const sections = (['main', 'work', 'account'] as const)
     .map((s) => ({ key: s, items: items.filter((i) => i.section === s) }))
     .filter((s) => s.items.length > 0)

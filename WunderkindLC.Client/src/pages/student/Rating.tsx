@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Trophy } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ChevronRight, Star, Trophy } from 'lucide-react'
+import { fmtStars, getStudentStars, type StudentStarsGroup } from '@/api/services/stars'
 import { getStudentRatingSummary, type RatingTopRow, type StudentRatingSummary } from '@/api/services/rating'
 import { StudentRatingBlock } from '@/components/rating/StudentRatingBlock'
 import { defaultRatingPeriod, fmtScore, type RatingPeriodValue } from '@/lib/ratingPeriods'
@@ -46,6 +48,7 @@ function RatingCabinetView() {
   const data = res?.data ?? null
   return (
     <div className="st-page" style={{ paddingTop: 8 }}>
+      <StarsBanner />
       <StudentRatingBlock
         variant="cabinet"
         data={data}
@@ -134,5 +137,30 @@ function TopList({ title, sub, rows }: { title: string; sub: string; rows: Ratin
         </div>
       )}
     </div>
+  )
+}
+
+/** «Yulduzlar» kirish kartasi — faqat o'yin yoqilgan guruh bo'lsa (`.claude/rules/stars.md`). Fon o'qish: xato bo'lsa
+ *  karta chiqmaydi (asosiy ma'lumot — reyting, u o'z xatosini ko'rsatadi; `error-visibility.md` §4). */
+function StarsBanner() {
+  const [groups, setGroups] = useState<StudentStarsGroup[]>([])
+  useEffect(() => {
+    getStudentStars()
+      .then((d) => setGroups(d.groups))
+      .catch(() => {})
+  }, [])
+  if (!groups.length) return null
+  const g = groups[0]
+  return (
+    <Link to="/student/stars" className="card press row gap12" style={{ marginBottom: 12, textDecoration: 'none', color: 'inherit', background: 'linear-gradient(135deg,#fff7e0,#fff)' }}>
+      <Star size={30} color="#d99a0b" fill="#d99a0b" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 800, fontSize: 15.5 }}>Yulduzlar</div>
+        <div className="muted" style={{ fontSize: 13 }}>
+          {g.periodLabel}: {fmtStars(g.total)} ball{g.rank ? ` · ${g.rank}-o'rin` : ''}
+        </div>
+      </div>
+      <ChevronRight size={20} />
+    </Link>
   )
 }

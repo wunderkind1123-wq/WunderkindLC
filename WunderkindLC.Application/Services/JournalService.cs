@@ -150,7 +150,7 @@ public static class JournalService
             ? new List<JournalEntryDto>()
             : await db.JournalEntries
                 .Where(e => e.ClassId == classId && e.SubjectId == subjectId && e.Date.StartsWith(resolved))
-                .Select(e => new JournalEntryDto(e.StudentId, e.Date, e.Period, e.Grade, e.ReasonId, e.Homework, e.Behavior, e.Mastery, e.Present, e.GradeFromCriteria))
+                .Select(e => new JournalEntryDto(e.StudentId, e.Date, e.Period, e.Grade, e.ReasonId, e.Homework, e.Behavior, e.Mastery, e.Present, e.GradeFromCriteria, e.Participation))
                 .ToListAsync();
 
         // "O'tildi" deb belgilangan dars sanalari — sababsiz o'quvchi shu kunda KELDI (yashil) deb ko'rsatiladi.
@@ -422,7 +422,7 @@ public static class JournalService
         IAppDbContext db, string classId, string subjectId, int quarter) =>
         await db.JournalEntries
             .Where(e => e.ClassId == classId && e.SubjectId == subjectId && e.Quarter == quarter)
-            .Select(e => new JournalEntryDto(e.StudentId, e.Date, e.Period, e.Grade, e.ReasonId, e.Homework, e.Behavior, e.Mastery, e.Present, e.GradeFromCriteria))
+            .Select(e => new JournalEntryDto(e.StudentId, e.Date, e.Period, e.Grade, e.ReasonId, e.Homework, e.Behavior, e.Mastery, e.Present, e.GradeFromCriteria, e.Participation))
             .ToListAsync();
 
     // ---------- A'ZOLIK DARVOZASI (kimga yozish mumkin) ----------
@@ -470,7 +470,7 @@ public static class JournalService
     }
 
     /// <summary>O'quvchining shu guruhdagi a'zoligi (bir nechta qator bo'lsa — FAOLI birinchi).</summary>
-    private static StudentGroup? PickMembership(IEnumerable<StudentGroup> rows) =>
+    internal static StudentGroup? PickMembership(IEnumerable<StudentGroup> rows) =>
         rows.OrderByDescending(sg => sg.IsActive).ThenByDescending(sg => sg.LeftAt ?? "").FirstOrDefault();
 
     /// <summary><see cref="MemberWriteError"/> ning bazadan o'qiydigan shakli (bitta o'quvchi).</summary>

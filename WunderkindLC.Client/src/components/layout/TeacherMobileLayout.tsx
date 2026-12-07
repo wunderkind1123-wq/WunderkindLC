@@ -55,7 +55,7 @@ export function TeacherMobileLayout() {
       .then((s) => setInfo((i) => ({ ...i, schoolName: s.name, logoUrl: s.logoUrl ?? '', telegramChannel: s.telegramChannel })))
       .catch(() => {})
     getTeacherProfile()
-      .then((p) => setInfo((i) => ({ ...i, isSupport: !!p?.isSupport })))
+      .then((p) => setInfo((i) => ({ ...i, isSupport: !!p?.isSupport, starsEnabled: !!p?.starsEnabled })))
       .catch(() => {})
   }, [])
 
@@ -65,9 +65,9 @@ export function TeacherMobileLayout() {
   }, [location.pathname])
 
   const items = useMemo(
-    () => TEACHER_NAV.filter((i) => navVisible(i, (p) => can(p, 'view'), info.isSupport)),
+    () => TEACHER_NAV.filter((i) => navVisible(i, (p) => can(p, 'view'), info.isSupport, info.starsEnabled)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `can` har renderda yangi, ruxsatlar esa user bilan o'zgaradi
-    [user?.permissions, info.isSupport],
+    [user?.permissions, info.isSupport, info.starsEnabled],
   )
 
   return (

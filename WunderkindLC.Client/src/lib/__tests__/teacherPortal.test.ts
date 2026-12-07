@@ -107,6 +107,13 @@ describe('menyu katalogi', () => {
     expect(navVisible(support, all, true)).toBe(true)
   })
 
+  it("«Yulduzlar» faqat yoqilgan ustozga va jurnal ruxsati bilan (stars.md)", () => {
+    const stars = TEACHER_NAV.find((i) => i.to === '/teacher/stars')!
+    expect(navVisible(stars, all, false)).toBe(false)
+    expect(navVisible(stars, all, false, true)).toBe(true)
+    expect(navVisible(stars, (p) => p !== 'journal', false, true)).toBe(false)
+  })
+
   it('bosh sahifa faqat aniq manzilda, guruhlar ichki sahifada ham faol', () => {
     const home = TEACHER_NAV.find((i) => i.to === '/teacher')!
     const groups = TEACHER_NAV.find((i) => i.to === '/teacher/groups')!
