@@ -110,6 +110,11 @@ public static class AppSecrets
     /// bo'sh bo'lsa faqat karyera boti ishlamaydi, qolgan hamma narsa odatdagidek yuradi.</summary>
     public static string CareerBotToken => Read("Career:BotToken", EnvKeys.CareerBotToken);
 
+    /// <summary>«Qo'ng'iroq yozuvlari» boti — BAZA (backup) boti (egasining qarori, 2026-12-10). U faqat yuboradi
+    /// (getUpdates yo'q), shuning uchun asosiy bot bilan to'qnashmaydi. ⚠️ file_id botga bog'langan — token
+    /// almashtirilsa, eski yozuvlarni CRM'dan tinglab bo'lmaydi (kanalda qoladi).</summary>
+    public static string CallRecBotToken => Read("CallRec:BotToken", EnvKeys.BackupBotToken);
+
     /* ---------- O'qituvchi boti (o'qituvchi paneli Mini App'i — ALOHIDA bot) ---------- */
 
     /// <summary>O'qituvchilar botining BotFather tokeni (<see cref="TeacherBotService"/>). Bo'sh bo'lsa
@@ -263,6 +268,7 @@ public static class AppSecrets
         public const string TelegramBranchRoutes = "TELEGRAM_BRANCH_ROUTES";
         public const string TelegramRouterSecret = "TELEGRAM_ROUTER_SECRET";
         public const string CareerBotToken = "CAREER_BOT_TOKEN";
+        public const string BackupBotToken = "BACKUP_BOT_TOKEN";
         public const string TeacherBotToken = "TEACHER_BOT_TOKEN";
         public const string OlympiadBotToken = "OLYMPIAD_BOT_TOKEN";
         public const string FcmServiceAccountJson = "FCM_SERVICE_ACCOUNT_JSON";

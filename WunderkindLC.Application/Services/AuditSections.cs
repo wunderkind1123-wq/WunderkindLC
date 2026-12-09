@@ -123,6 +123,8 @@ public static class AuditSections
 
         // --- Qolgan bo'limlar ---
         ["Lead"] = "leads",
+        ["CallRecording"] = "leads",
+        ["CallRecorderDevice"] = "leads",
         // "LeadForm" — ijtimoiy tarmoq formalari (yaratish/tahrir/nusxa/o'chirish). Lidlar
         // bo'limida, chunki forma AYNAN lid ishlab chiqaradi.
         ["LeadForm"] = "leads",

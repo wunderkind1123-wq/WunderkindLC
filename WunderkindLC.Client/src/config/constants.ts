@@ -112,6 +112,8 @@ export const adminPermissions: AdminPermSection[] = [
       // 2026-11-12: kanban «Call Center»ga ko'chdi; «Buyurtmalar» — markazga kelganlar jadvali.
       { key: 'leads.callcenter', label: 'Call Center (kanban)' },
       { key: 'leads.list', label: "Buyurtmalar ro'yxati" },
+      // «Qo'ng'iroq yozuvlari» (2026-12-09): biriktirilmagan raqamlar, javobsizlar, operator hisoboti, telefonlar.
+      { key: 'leads.calls', label: "Qo'ng'iroqlar" },
       { key: 'leads.stats', label: 'CRM statistika' },
       { key: 'leads.forms', label: 'Lid formalari' },
     ],
@@ -315,6 +317,10 @@ export const adminPermissions: AdminPermSection[] = [
   // MENEJERGA hamma operatorlar kontaktlarini ko'rish va IMPORT qilish huquqini beradi. QATTIQ: yalang `leads` ham yetmaydi
   // (`useSuperOrGranted`-ga o'xshash, lekin direktor/admin ham ko'radi — server `LeadVisibility.SeesAll`).
   { key: 'leadContactsAll', label: 'Barcha operatorlar kontaktlarini ko\'rish va import (menejer)' },
+  // QO'NG'IROQ YOZUVLARI (2026-12-09) — hamma operatorlarning yozuvlarini tinglash va «Telegram'da ochish» (Call Center
+  // boshlig'i). QATTIQ (`leadContactsAll` naqshi): yalang `leads` yetmaydi; direktor/admin ruxsatsiz ham ko'radi.
+  // Server: `CallRecordingRules.SeesAll`. Ruxsatsiz operator faqat O'Z qo'ng'iroqlarini tinglaydi.
+  { key: 'callRecordingsAll', label: 'Barcha qo\'ng\'iroq yozuvlarini tinglash (Call Center boshlig\'i)' },
   // AI ULANISH (read-only MCP) — xodim o'z AI ilovasini (Claude, ChatGPT) tizimga ulab, ma'lumotni
   // FAQAT O'QIY oladi. Admin/superadmin bu ruxsatsiz ham ulanadi. AI faqat xodimning O'Z bo'limlarini
   // ko'radi (shu matritsadagi qolgan ruxsatlar bo'yicha) — bu kalit faqat "ulanish mumkin" degani.

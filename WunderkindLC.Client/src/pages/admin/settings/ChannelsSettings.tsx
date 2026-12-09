@@ -1,4 +1,5 @@
 import { TelegramSettings } from './TelegramSettings'
+import { CallRecordingSettings } from './CallRecordingSettings'
 
 /**
  * "Xabar kanallari" — markazning YAGONA tashqi xabar kanali: Telegram bot.
@@ -7,5 +8,10 @@ import { TelegramSettings } from './TelegramSettings'
  * (`settings.channels`) o'zgarmagan — eski xatcho'plar shu sahifaga tushadi.
  */
 export function ChannelsSettings() {
-  return <TelegramSettings />
+  return (
+    <div className="space-y-4">
+      <TelegramSettings />
+      <CallRecordingSettings />
+    </div>
+  )
 }

@@ -42,6 +42,8 @@ public partial interface IAppDbContext
     /// (global filtr, <c>LeadVisibility</c>). Chaqiruvchi faqat o'qiydi — qo'yuvchi middleware.</summary>
     string? LeadViewerId { get; set; }
     DbSet<LeadStage> LeadStages { get; }
+    DbSet<CallRecorderDevice> CallRecorderDevices { get; }
+    DbSet<CallRecording> CallRecordings { get; }
     DbSet<LeadEvent> LeadEvents { get; }
     /// <summary>Lid haqida Telegramga yuborilgan xabarlar (lid × chat) — kartani TAHRIRLASH uchun.</summary>
     DbSet<LeadTelegramMessage> LeadTelegramMessages { get; }

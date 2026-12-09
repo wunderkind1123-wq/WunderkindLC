@@ -86,6 +86,8 @@ services:
       # deploy'da DB'ga qo'llanadi, bo'sh qoldirilsa UI (Sozlamalar)dan boshqariladi.
       # Telegram bot (BotToken — MAXFIY):
       Telegram__BotToken: "${TELEGRAM_BOT_TOKEN:-}"
+      # «Qo'ng'iroq yozuvlari» yopiq kanalga BAZA boti orqali yuboriladi (.claude/rules/call-recordings.md)
+      CallRec__BotToken: "${BACKUP_BOT_TOKEN:-}"
       Telegram__BotUsername: "${TELEGRAM_BOT_USERNAME:-}"
       # Bitta bot — hamma filial (.claude/rules/branches.md). new-branch.sh to'ldiradi; bo'sh = yo'naltirish o'chiq.
       Telegram__BranchKey: "${TELEGRAM_BRANCH_KEY:-}"

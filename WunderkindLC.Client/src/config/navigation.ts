@@ -136,6 +136,7 @@ export const navByRole: Record<Role, NavItem[]> = {
         { label: 'Call Center', to: '/admin/leads/call-center', perm: 'leads.callcenter' },
         { label: "Buyurtmalar ro'yxati", to: '/admin/leads', end: true, perm: 'leads.list' },
         { label: 'Birinchi darsga yozilganlar', to: '/admin/leads/birinchi-dars', permAny: ['leads.list', 'leads.callcenter'] },
+        { label: "Qo'ng'iroqlar", to: '/admin/leads/qongiroqlar', perm: 'leads.calls' },
       ],
     },
     {

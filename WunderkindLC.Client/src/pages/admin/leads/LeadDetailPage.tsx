@@ -1,5 +1,5 @@
 import { useSchoolGradeOptions } from '@/hooks/useSchoolGradeOptions'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   CalendarClock,
@@ -53,9 +53,11 @@ import {
   LeadTrialForm,
   LeadTrialList,
 } from './LeadPanels'
-import { eventTypeColors, eventTypeLabels, isLeadLost, leadCallNumbers } from './leadLabels'
+import { isLeadLost, leadCallNumbers } from './leadLabels'
+import { LeadHistoryLog, LeadNotesFeed } from './LeadTimelineViews'
 import { useLeadActivity, useLeadGroupOptions } from './useLeadDetail'
 import { LeadTasksPanel } from './tasks/LeadTasksPanel'
+import { LeadCallsPanel } from '@/components/callRecordings/LeadCallsPanel'
 import { leadErrorText, useLeadEntryForm } from './useLeadEntryForm'
 
 /**
@@ -142,7 +144,9 @@ export function LeadDetailPage() {
   const [loading, setLoading] = useState(true)
 
   const [leftTab, setLeftTab] = useState<'main' | 'settings'>('main')
-  const [rightTab, setRightTab] = useState<'activity' | 'trials'>('activity')
+  const [rightTab, setRightTab] = useState<'notes' | 'calls' | 'trials' | 'history'>('notes')
+  /** «Qo'ng'iroqlar» tabidagi son (tab ochilgach ma'lum bo'ladi). */
+  const [callCount, setCallCount] = useState<number | null>(null)
   const [modal, setModal] = useState<ActionModal>(null)
   const [callOpen, setCallOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -184,23 +188,7 @@ export function LeadDetailPage() {
   const activity = useLeadActivity(lead?.id ?? null)
   const { groups, teacherOptions } = useLeadGroupOptions(!!lead)
 
-  // Tarix — chat kabi: eskisi tepada, yangisi pastda (pastdagi "Eslatma" maydoni yonida).
-  const timeline = useMemo(() => {
-    const asc = [...activity.events].sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
-    const days: { day: string; items: typeof asc }[] = []
-    for (const ev of asc) {
-      const day = formatDate(ev.createdAt)
-      const last = days[days.length - 1]
-      if (last && last.day === day) last.items.push(ev)
-      else days.push({ day, items: [ev] })
-    }
-    return days
-  }, [activity.events])
-  const timelineRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = timelineRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [timeline, rightTab])
+  const noteCount = useMemo(() => activity.events.filter((e) => e.type === 'note').length, [activity.events])
 
   const callNumbers = useMemo(() => (lead ? leadCallNumbers(lead) : []), [lead])
 
@@ -724,57 +712,26 @@ export function LeadDetailPage() {
       {/* ===== O'NG PANEL ===== */}
       <section className="flex min-h-[420px] min-w-0 flex-1 flex-col rounded-xl border border-[#dbe0e6] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
         <div className="flex items-center gap-1 border-b border-[#eeeeee] p-2">
-          <PillTab active={rightTab === 'activity'} onClick={() => setRightTab('activity')}>
-            Umumiy
+          <PillTab active={rightTab === 'notes'} onClick={() => setRightTab('notes')}>
+            Izohlar{noteCount > 0 ? ` (${noteCount})` : ''}
+          </PillTab>
+          <PillTab active={rightTab === 'calls'} onClick={() => setRightTab('calls')}>
+            Qo'ng'iroqlar{callCount ? ` (${callCount})` : ''}
           </PillTab>
           <PillTab active={rightTab === 'trials'} onClick={() => setRightTab('trials')}>
             Sinov darslari{activity.trials.length > 0 ? ` (${activity.trials.length})` : ''}
+          </PillTab>
+          <PillTab active={rightTab === 'history'} onClick={() => setRightTab('history')}>
+            Tarix
           </PillTab>
           <span className="ml-auto truncate pr-2 text-[13px] font-semibold text-black" title={lead.fullName}>
             {lead.fullName}
           </span>
         </div>
 
-        {rightTab === 'activity' ? (
+        {rightTab === 'notes' ? (
           <>
-            <div ref={timelineRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-              {timeline.length === 0 ? (
-                <p className="py-10 text-center text-[13px] text-[#9e9e9e]">Hozircha tarix yo'q.</p>
-              ) : (
-                timeline.map((g) => (
-                  <div key={g.day} className="mb-3">
-                    <div className="my-3 flex items-center gap-3">
-                      <span className="h-px flex-1 bg-[#e0e0e0]" />
-                      <span className="rounded-full border border-[#dbe0e6] bg-white px-4 py-0.5 text-[12px] text-[#757575]">
-                        {g.day}
-                      </span>
-                      <span className="h-px flex-1 bg-[#e0e0e0]" />
-                    </div>
-                    <ol className="space-y-1.5">
-                      {g.items.map((ev) => (
-                        <li key={ev.id} className="flex items-start gap-2 text-[12.5px] leading-snug">
-                          <span
-                            className={cn(
-                              'mt-px shrink-0 rounded px-1.5 py-px text-[10.5px] font-semibold',
-                              eventTypeColors[ev.type],
-                            )}
-                          >
-                            {eventTypeLabels[ev.type]}
-                          </span>
-                          <p className={cn('min-w-0', ev.type === 'note' ? 'text-black' : 'text-[#555]')}>
-                            <span className="text-[#757575]">
-                              {formatDateTime(ev.createdAt)}
-                              {ev.actorName ? ` - ${ev.actorName}` : ''}:
-                            </span>{' '}
-                            {ev.text}
-                          </p>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                ))
-              )}
-            </div>
+            <LeadNotesFeed events={activity.events} />
             {/* TOPSHIRIQLAR — ochiq topshiriqlar lentaning pastida, yozish maydonidan tepada (sotuv rejasi 1-qism). */}
             <LeadTasksPanel
               // Lid yopilsa/tiklansa qayta yuklanadi: server ochiq topshiriqlarni avtomatik bekor qiladi.
@@ -796,26 +753,30 @@ export function LeadDetailPage() {
                   .catch(() => {})
               }}
             />
-            {/* "Eslatma" — lid tarixiga izoh (edutizimdagi pastki kulrang panel). */}
-            <div className="flex items-center gap-2 rounded-b-xl border-t border-[#eeeeee] bg-[#F5F6F6] px-3 py-2">
-              <span className="shrink-0 text-[13px] font-medium text-brand-600 underline">Eslatma:</span>
-              <input
+            {/* Izoh yozish — ko'p qatorli; Enter — yuborish, Shift+Enter — yangi qator. */}
+            <div className="flex items-end gap-2 rounded-b-xl border-t border-[#eeeeee] bg-[#fafafa] px-3 py-2.5">
+              <textarea
                 value={noteText}
+                rows={Math.min(5, Math.max(1, noteText.split(String.fromCharCode(10)).length))}
                 onChange={(e) => setNoteText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault()
                     void addNote()
                   }
                 }}
-                placeholder="Izoh yozing..."
-                className="h-8 min-w-0 flex-1 rounded-lg border border-[#dbe0e6] bg-white px-3 text-[13px] outline-none focus:border-brand-600"
+                placeholder="Izoh yozing…  (Enter — yuborish, Shift+Enter — yangi qator)"
+                className="min-h-[38px] min-w-0 flex-1 resize-none rounded-xl border border-[#dbe0e6] bg-white px-3 py-2 text-[14px] leading-snug outline-none focus:border-brand-600"
               />
-              <Button onClick={addNote} disabled={savingNote || !noteText.trim()} title="Qo'shish">
+              <Button onClick={addNote} disabled={savingNote || !noteText.trim()} title="Yuborish">
                 <IconSend className="h-4 w-4" />
               </Button>
             </div>
           </>
+        ) : rightTab === 'history' ? (
+          <LeadHistoryLog events={activity.events} />
+        ) : rightTab === 'calls' ? (
+          <LeadCallsPanel key={lead.id} leadId={lead.id} onCount={setCallCount} />
         ) : (
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
             <LeadTrialList
