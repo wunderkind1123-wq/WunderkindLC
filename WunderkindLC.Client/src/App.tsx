@@ -40,6 +40,7 @@ const LeadsPage = lazy(() => import('@/pages/admin/leads/LeadsPage').then((m) =>
 const LeadDetailPage = lazy(() => import('@/pages/admin/leads/LeadDetailPage').then((m) => ({ default: m.LeadDetailPage })))
 const FirstLessonLeadsPage = lazy(() => import('@/pages/admin/leads/FirstLessonLeadsPage').then((m) => ({ default: m.FirstLessonLeadsPage })))
 const CrmStatsPage = lazy(() => import('@/pages/admin/leads/CrmStatsPage').then((m) => ({ default: m.CrmStatsPage })))
+const CallsPage = lazy(() => import('@/pages/admin/leads/CallsPage').then((m) => ({ default: m.CallsPage })))
 const LostLeadsReportPage = lazy(() => import('@/pages/admin/leads/LostLeadsReportPage').then((m) => ({ default: m.LostLeadsReportPage })))
 const ReportsPage = lazy(() => import('@/pages/admin/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 const DiscountsReportPage = lazy(() => import('@/pages/admin/reports/DiscountsReportPage').then((m) => ({ default: m.DiscountsReportPage })))
@@ -313,6 +314,7 @@ export default function App() {
             {/* edutizim: "Birinchi darsga yozilganlar" va lid sahifasi (`/orders/info/:id`). */}
             <Route path="leads/birinchi-dars" element={<RequirePerm perm="leads.list" anyOf={['leads.callcenter']}><FirstLessonLeadsPage /></RequirePerm>} />
             {/* Eski manzil — arxivlangan lidlar O'quvchilar → «Arxiv o'quvchilar» → «Lidlar» tabida (egasi, 2026-11-04). */}
+            <Route path="leads/qongiroqlar" element={<RequirePerm perm="leads.calls"><CallsPage /></RequirePerm>} />
             <Route path="leads/arxiv" element={<Navigate to="/admin/students/arxiv/lidlar" replace />} />
             <Route path="leads/:id" element={<RequirePerm perm="leads.list" anyOf={['leads.callcenter']}><LeadDetailPage /></RequirePerm>} />
             {/* Call Center (bulutli, keyin Local Call / CTI) olib tashlandi (2026-10) — eski havola/xatcho'p

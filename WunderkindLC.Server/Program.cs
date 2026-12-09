@@ -357,6 +357,8 @@ builder.Services.AddHostedService<WunderkindLC.Application.Services.TurnstileLiv
 // P&L 2.0: rejali xarajat shablonlarining joriy oy yozuvi (docs/finance-reports). Pul yozmaydi, xabar yubormaydi —
 // shuning uchun IMPORT_MODE ga bog'lanmagan.
 builder.Services.AddHostedService<WunderkindLC.Application.Services.FinanceReports2.PlannedExpenseAccrualService>();
+// «Qo'ng'iroq yozuvlari»: telefondan kelgan audio → Opus → yopiq Telegram kanal, serverdagi fayl o'chadi (.claude/rules/call-recordings.md).
+builder.Services.AddHostedService<WunderkindLC.Application.Services.CallRecordings.CallRecordingStoreService>();
 
 if (!WunderkindLC.Application.Services.ImportMode.Enabled)
 {
